@@ -1,0 +1,104 @@
+import { useMemo, useState } from "react";
+import { A, Kicker, Loading, useLoad } from "../ui";
+import { countryColor, span, yearLabel } from "../lib";
+
+type Node = { i: number; n: string; s: string; lv?: number; b?: number; d?: number; c?: string };
+
+function wedge(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number) {
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const p = (r: number, a: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  const [x0, y0] = p(r1, a0);
+  const [x1, y1] = p(r1, a1);
+  const [x2, y2] = p(r0, a1);
+  const [x3, y3] = p(r0, a0);
+  return `M ${x0} ${y0} A ${r1} ${r1} 0 ${large} 1 ${x1} ${y1} L ${x2} ${y2} A ${r0} ${r0} 0 ${large} 0 ${x3} ${y3} Z`;
+}
+
+export default function Fan() {
+  const { data, error } = useLoad<{ depth: number; nodes: Record<string, Node> }>("/data/fan.json");
+  const [depth, setDepth] = useState(window.innerWidth < 800 ? 6 : 7);
+  const [picked, setPicked] = useState<string>("1");
+
+  const pickedNode = data?.nodes[picked];
+  const slices = useMemo(() => {
+    if (!data) return [];
+    const out: { num: number; d: string; node?: Node; a0: number; a1: number; g: number }[] = [];
+    const cx = 500;
+    const cy = 500;
+    const inner = 86;
+    const outer = 490;
+    const use = Math.min(depth, data.depth);
+    const step = (outer - inner) / use;
+    for (let g = 1; g <= use; g++) {
+      const slots = 2 ** g;
+      const width = (Math.PI * 2) / slots;
+      const r0 = inner + (g - 1) * step;
+      const r1 = r0 + step - 1.2;
+      for (let s = 0; s < slots; s++) {
+        const num = 2 ** g + s;
+        const a0 = -Math.PI / 2 + s * width + 0.004;
+        const a1 = a0 + width - 0.008;
+        out.push({ num, d: wedge(cx, cy, r0, r1, a0, a1), node: data.nodes[String(num)], a0, a1, g });
+      }
+    }
+    return out;
+  }, [data, depth]);
+
+  return (
+    <main className="page">
+      <Kicker>Tree</Kicker>
+      <h1>Ancestor fan</h1>
+      <p className="deck">Helen is at the centre. Each ring is another generation. Empty slices are unknown ancestors. Colour is the birth country. Living relatives are wheat-coloured, with no place.</p>
+      {error && <p className="empty">{error}</p>}
+      {!data && !error && <Loading />}
+      {data && (
+        <>
+          <div className="slider-row" style={{ marginBottom: 12 }}>
+            <span>Generations</span>
+            <input type="range" min={4} max={Math.min(9, data.depth)} value={depth} aria-label="Generations shown" onChange={(e) => setDepth(Number(e.target.value))} />
+            <strong>{depth}</strong>
+          </div>
+          <div className="fan-layout">
+            <svg className="fan-svg" viewBox="0 0 1000 1000" role="img" aria-label="Ancestor fan chart">
+              {slices.map((slice) => (
+                <path
+                  key={slice.num}
+                  d={slice.d}
+                  fill={slice.node ? (slice.node.lv ? "#e4d3b0" : countryColor(slice.node.c)) : "#efe6d6"}
+                  stroke={slice.node ? "rgba(255,250,243,0.7)" : "#e3d5c2"}
+                  strokeDasharray={slice.node ? undefined : "2 3"}
+                  onClick={() => slice.node && setPicked(String(slice.num))}
+                />
+              ))}
+              <circle cx="500" cy="500" r="78" fill="#541e1c" />
+              <text x="500" y="496" textAnchor="middle" fill="#fffaf3" fontSize="18">Helen</text>
+              <text x="500" y="518" textAnchor="middle" fill="#e7d3ae" fontSize="11">Flinn Cryer</text>
+            </svg>
+            <aside className="card">
+              {pickedNode ? (
+                <>
+                  <Kicker>{picked === "1" ? "Centre" : pickedNode.lv ? "Living" : pickedNode.c || "Country unknown"}</Kicker>
+                  <h2>{pickedNode.n}</h2>
+                  {!pickedNode.lv && <p className="meta">{span(pickedNode.b, pickedNode.d) || "Dates unknown"}</p>}
+                  {pickedNode.lv && picked !== "1" && <p className="note">In the tree, without dates or places.</p>}
+                  <A className="btn" to={`/person/${pickedNode.i}`}>Open their page</A>
+                </>
+              ) : (
+                <p className="note">Choose a coloured slice. Pale gaps are ancestors the file does not name.</p>
+              )}
+              <div className="legend" style={{ marginTop: 16 }}>
+                <span><i style={{ background: "#7c2f2a" }} />England</span>
+                <span><i style={{ background: "#2c4d73" }} />Scotland</span>
+                <span><i style={{ background: "#3e7a42" }} />Ireland</span>
+                <span><i style={{ background: "#1f4e86" }} />France</span>
+                <span><i style={{ background: "#e4d3b0" }} />Living</span>
+                <span><i style={{ background: "#efe6d6" }} />Unknown</span>
+              </div>
+              {pickedNode?.b != null && <p className="note">Born {yearLabel(pickedNode.b)}.</p>}
+            </aside>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}
