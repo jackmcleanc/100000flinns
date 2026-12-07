@@ -32,22 +32,11 @@ export default function Home() {
     };
   }, []);
 
-  const randomAncestor = async () => {
-    const ids = await load<number[]>("/data/ancestors.json");
-    if (!ids.length) return;
-    const id = ids[Math.floor(Math.random() * ids.length)];
-    window.history.pushState({}, "", `/person/${id}`);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-  };
-
   return (
     <main className="page">
       <Kicker>A family archive</Kicker>
       <h1>100,000 Flinns</h1>
-      <p className="deck">
-        One hundred thousand relatives, measured from Helen Flinn Cryer.
-        Anyone born before 1945 is shown in full. Living people stay in the tree under a name only — no dates and no places.
-      </p>
+      <p className="deck">One hundred thousand relatives, measured from Helen Flinn Cryer.</p>
       <hr className="hero-rule" />
       {error && <p className="empty">{error}</p>}
       {!data && !error && <Loading />}
@@ -79,7 +68,6 @@ export default function Home() {
             ))}
           </ul>
         )}
-        <p className="note">Birthdays and weddings of people who have a death record. Living relatives are not listed here.</p>
       </section>
 
       {data?.spotlight && (
@@ -90,22 +78,8 @@ export default function Home() {
             {data.spotlight.y ? <span className="meta">{yearLabel(data.spotlight.y)} · </span> : null}
             {data.spotlight.r ? data.spotlight.r.charAt(0).toUpperCase() + data.spotlight.r.slice(1) : ""}
           </p>
-          <p className="note">{data.spotlight.e}</p>
         </section>
       )}
-
-      <div className="row" style={{ margin: "16px 0" }}>
-        <button className="btn" type="button" onClick={randomAncestor}>Random ancestor</button>
-        <A className="btn secondary" to="/line">Read the direct line</A>
-      </div>
-
-      <nav className="doors" aria-label="Rooms">
-        <A className="door" to="/map"><span>Places</span><strong>Time-travel map</strong></A>
-        <A className="door" to="/fan"><span>Tree</span><strong>Ancestor fan</strong></A>
-        <A className="door" to="/famous"><span>People</span><strong>Famous Flinns</strong></A>
-        <A className="door" to="/history"><span>Time</span><strong>World history</strong></A>
-      </nav>
-      <p className="footer-note">{data?.exportNote}</p>
     </main>
   );
 }

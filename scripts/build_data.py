@@ -10,6 +10,7 @@ ordinance dates are never written.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 import time
@@ -265,6 +266,28 @@ def year_label(y) -> str:
     if y < 0:
         return f"{-y} BC"
     return str(y)
+
+
+_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def exact_date_text(dt) -> str | None:
+    if not dt or dt.get("approx") or not dt.get("m") or not dt.get("d") or dt.get("y") is None:
+        return None
+    return f"{dt['d']} {_MONTHS[dt['m'] - 1]} {year_label(dt['y'])}"
+
+
+def completed_age(person: Person):
+    """Whole years between exact birth and death dates. None if estimated or implausible."""
+    birth, death = person.birth, person.death
+    if not exact_date_text(birth) or not exact_date_text(death):
+        return None
+    age = death["y"] - birth["y"]
+    if (death["m"], death["d"]) < (birth["m"], birth["d"]):
+        age -= 1
+    if age < 1 or age > 110:
+        return None
+    return age
 
 
 def century_start(year: int) -> int:
@@ -578,17 +601,7 @@ def classify_title(npfx: str, nsfx: str):
 
 
 def evidence_for(p: Person) -> str:
-    bits = []
-    if p.npfx and p.tier:
-        bits.append(f"the family file gives the prefix “{p.npfx}”")
-    if p.nsfx and p.tier and norm_key(p.nsfx) not in {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"}:
-        bits.append(f"the suffix “{p.nsfx}”")
-    if p.curated:
-        bits.append(p.curated[1])
-    if not bits:
-        return "Named in the family file."
-    sentence = " and ".join(bits)
-    return sentence[0].upper() + sentence[1:] + "."
+    return ""
 
 
 # Curated well-known people. A hit still requires the evidence in `ok`.
@@ -1796,6 +1809,60 @@ def main():
 
     # century -> placeId -> [b,d,m]
     points = defaultdict(lambda: defaultdict(lambda: [0, 0, 0]))
+    # Up to 8 named people per event kind, so a tap can say who was here.
+    spot_notes = defaultdict(lambda: defaultdict(lambda: {"b": [], "d": [], "m": []}))
+
+    def note_score(person: Person) -> int:
+        score = 0
+        if person.tier:
+            score += 5
+        if person.curated:
+            score += 3
+        if person.i in rel["helen_gen"]:
+            score += 4
+        label = rel["labels"][person.i]
+        if label and not label.startswith("no documented"):
+            score += 1
+        return score
+
+    def push_note(cs: int, cid: int, kind: str, person: Person, year):
+        if person.living:
+            return
+        bucket = spot_notes[cs][cid][kind]
+        label = rel["labels"][person.i] or ""
+        if label.startswith("no documented") or label == "self":
+            label = ""
+        parents = []
+        if person.father is not None:
+            parents.append(public_name(people[person.father], helen_i))
+        if person.mother is not None:
+            parents.append(public_name(people[person.mother], helen_i))
+        spouse = ""
+        for fid in person.fams:
+            fam = families[fid]
+            other = fam.w if fam.h == person.i else fam.h if fam.w == person.i else None
+            if other is not None:
+                spouse = public_name(people[other], helen_i)
+                break
+        stub = [
+            person.i,
+            public_name(person, helen_i)[:90],
+            kind,
+            year,
+            person.by,
+            person.dy,
+            label[:90],
+            ((person.npfx or "")[:40] if person.tier else ""),
+            " & ".join(parents)[:90],
+            spouse[:70],
+        ]
+        score = note_score(person)
+        if len(bucket) < 8:
+            bucket.append((score, stub))
+            return
+        worst = min(range(len(bucket)), key=lambda i: bucket[i][0])
+        if score > bucket[worst][0]:
+            bucket[worst] = (score, stub)
     flows = defaultdict(Counter)  # century -> Counter[(a,b)] 
     homeland = Counter()  # label -> births
     homeland_meta = {}
@@ -1821,6 +1888,7 @@ def main():
             cs = century_start(p.by)
             if p._bcoord is not None:
                 points[cs][p._bcoord][0] += 1
+                push_note(cs, p._bcoord, "b", p, p.by)
                 geo_birth += 1
             if bhit:
                 homeland[bhit["label"]] += 1
@@ -1829,7 +1897,9 @@ def main():
                 country_counts_people[bhit["country"]] += 1
         if p.dy is not None and p._dcoord is not None:
             death_n += 1
-            points[century_start(p.dy)][p._dcoord][1] += 1
+            dcs = century_start(p.dy)
+            points[dcs][p._dcoord][1] += 1
+            push_note(dcs, p._dcoord, "d", p, p.dy)
         elif p.dy is not None:
             death_n += 1
         if (
@@ -1851,7 +1921,11 @@ def main():
         hit = geo.geocode(fam.mplace) if fam.mplace else None
         cid = coord_id(hit) if hit else None
         if cid is not None:
-            points[century_start(fam.marr["y"])][cid][2] += 1
+            mcs = century_start(fam.marr["y"])
+            points[mcs][cid][2] += 1
+            for spouse_id in (fam.h, fam.w):
+                if spouse_id is not None and not people[spouse_id].living:
+                    push_note(mcs, cid, "m", people[spouse_id], fam.marr["y"])
 
     # stats
     log("Aggregating stats…")
@@ -1894,10 +1968,11 @@ def main():
                 surn_samples[key].append(p.i)
         if p.by is not None and p.dy is not None:
             age = p.dy - p.by
-            if 1 <= age <= 105:
+            if 1 <= age <= 110:
                 lifespan_by_c[century_start(p.by)].append(age)
-                if age >= 70 and p.birth and p.death and not p.birth["approx"] and not p.death["approx"]:
-                    oldest.append((age, p.by, p.i))
+            exact = completed_age(p)
+            if exact is not None and exact >= 70:
+                oldest.append((exact, p.by, p.death["m"], p.death["d"], p.i))
         if p.bm and p.birth and not p.birth["approx"]:
             month_counts[p.bm - 1] += 1
         if p.by is not None and not junk_person_name(p.display):
@@ -1948,14 +2023,21 @@ def main():
     for c, counter in given_cent.items():
         names_by_century[str(c)] = counter.most_common(8)
 
-    oldest.sort(reverse=True)
+    oldest.sort(key=lambda row: (-row[0], row[1], row[2], row[3], row[4]))
     earliest.sort()
     oldest_out = []
-    for age, by, i in oldest[:25]:
+    for age, by, _dm, _dd, i in oldest[:25]:
         p = people[i]
         oldest_out.append({
-            "i": i, "n": public_name(p, helen_i), "b": p.by, "d": p.dy, "age": age,
-            "p": getattr(p, "_blabel", ""), "r": rel["labels"][i],
+            "i": i,
+            "n": public_name(p, helen_i),
+            "b": p.by,
+            "d": p.dy,
+            "bd": exact_date_text(p.birth),
+            "dd": exact_date_text(p.death),
+            "age": age,
+            "p": getattr(p, "_blabel", ""),
+            "r": rel["labels"][i],
         })
     early_out = []
     for by, i in earliest[:12]:
@@ -1983,6 +2065,196 @@ def main():
     for key, count in surn_total.most_common(40):
         disp = surn_display[key].most_common(1)[0][0]
         top_surnames.append([disp, count])
+
+    def build_facts():
+        import statistics
+
+        def km(lat1, lon1, lat2, lon2):
+            r = 6371.0
+            p1, p2 = math.radians(lat1), math.radians(lat2)
+            dphi = math.radians(lat2 - lat1)
+            dl = math.radians(lon2 - lon1)
+            a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+            return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+        parts = {"England", "Scotland", "Wales", "Northern Ireland"}
+
+        def same_country(a, b):
+            if not a or not b:
+                return False
+            if a == b:
+                return True
+            if a == "United Kingdom" and b in parts:
+                return True
+            if b == "United Kingdom" and a in parts:
+                return True
+            return False
+
+        buckets = defaultdict(list)
+        for fam in families:
+            if fam.h is not None and people[fam.h].living:
+                continue
+            if fam.w is not None and people[fam.w].living:
+                continue
+            year = fam.marr["y"] if fam.marr and fam.marr.get("y") else None
+            if year is None:
+                births = [people[c].by for c in fam.ch if people[c].by is not None]
+                year = min(births) if births else None
+            if year is None:
+                continue
+            buckets[century_start(year)].append(len(fam.ch))
+        children = []
+        for c in sorted(buckets):
+            xs = buckets[c]
+            if len(xs) < 30:
+                continue
+            children.append({
+                "c": c,
+                "n": len(xs),
+                "mean": round(statistics.fmean(xs), 2),
+                "median": statistics.median(xs),
+            })
+
+        both = moved = 0
+        pairs = Counter()
+        by_cent = defaultdict(lambda: [0, 0])
+        for p in people:
+            if p.living:
+                continue
+            a = getattr(p, "_bcountry", "") or ""
+            b = getattr(p, "_dcountry", "") or ""
+            if not a or not b:
+                continue
+            both += 1
+            cs = century_start(p.by) if p.by is not None else None
+            if cs is not None:
+                by_cent[cs][0] += 1
+            if same_country(a, b):
+                continue
+            moved += 1
+            pairs[(a, b)] += 1
+            if cs is not None:
+                by_cent[cs][1] += 1
+
+        longest = None
+        for pid in rel["helen_gen"]:
+            if pid == helen_i or people[pid].living:
+                continue
+            age = completed_age(people[pid])
+            if age is None:
+                continue
+            if longest is None or age > longest[0]:
+                longest = (age, pid)
+        longest_out = None
+        if longest:
+            p = people[longest[1]]
+            longest_out = {
+                "i": p.i, "n": public_name(p, helen_i), "age": longest[0],
+                "bd": exact_date_text(p.birth), "dd": exact_date_text(p.death),
+                "r": rel["labels"][p.i],
+            }
+
+        biggest = max(families, key=lambda f: len(f.ch))
+        def pname(pid):
+            return public_name(people[pid], helen_i) if pid is not None else ""
+        biggest_out = {
+            "kids": len(biggest.ch),
+            "father": pname(biggest.h),
+            "mother": pname(biggest.w),
+            "fi": biggest.h,
+            "mi": biggest.w,
+        }
+
+        youngest = None
+        for fam in families:
+            for parent_id in (fam.h, fam.w):
+                if parent_id is None:
+                    continue
+                parent = people[parent_id]
+                if parent.living or parent.by is None:
+                    continue
+                for cid in fam.ch:
+                    child = people[cid]
+                    if child.living or child.by is None:
+                        continue
+                    age = child.by - parent.by
+                    if 13 <= age <= 50 and (youngest is None or age < youngest[0]):
+                        youngest = (age, parent, child)
+        youngest_out = None
+        if youngest:
+            age, parent, child = youngest
+            youngest_out = {
+                "age": age, "i": parent.i, "n": public_name(parent, helen_i),
+                "child": public_name(child, helen_i), "ci": child.i,
+                "r": rel["labels"][parent.i],
+            }
+
+        month_i = max(range(12), key=lambda i: month_counts[i])
+        month_names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+        furthest = None
+        for p in people:
+            if p.living or p._bcoord is None or p._dcoord is None or p._bcoord == p._dcoord:
+                continue
+            start = map_places[p._bcoord]
+            end = map_places[p._dcoord]
+            if "," not in start[0] or "," not in end[0]:
+                continue
+            dist = km(start[1], start[2], end[1], end[2])
+            if furthest is None or dist > furthest[0]:
+                furthest = (dist, p, start[0], end[0])
+        furthest_out = None
+        if furthest:
+            dist, p, a, b = furthest
+            furthest_out = {
+                "i": p.i, "n": public_name(p, helen_i), "km": round(dist),
+                "from": a, "to": b, "r": rel["labels"][p.i],
+            }
+
+        married = None
+        for p in people:
+            if p.living:
+                continue
+            spouses = set()
+            for fid in p.fams:
+                fam = families[fid]
+                other = fam.w if fam.h == p.i else fam.h if fam.w == p.i else None
+                if other is not None:
+                    spouses.add(other)
+            n = len(spouses)
+            if n >= 2 and (married is None or n > married[0]):
+                married = (n, p)
+        married_out = None
+        if married:
+            n, p = married
+            married_out = {"i": p.i, "n": public_name(p, helen_i), "nSpouses": n, "r": rel["labels"][p.i]}
+
+        eras = []
+        for c in (1100, 1500, 1800, 1900):
+            top = given_cent[c].most_common(1)
+            if top:
+                eras.append({"c": c, "name": top[0][0], "n": top[0][1]})
+
+        return {
+            "children": children,
+            "moved": {
+                "both": both,
+                "moved": moved,
+                "share": round(100.0 * moved / both, 1) if both else 0,
+                "pairs": [{"from": a, "to": b, "n": n} for (a, b), n in pairs.most_common(8)],
+                "byCentury": [
+                    {"c": c, "both": vals[0], "moved": vals[1]}
+                    for c, vals in sorted(by_cent.items()) if vals[0] >= 20
+                ],
+            },
+            "longestAncestor": longest_out,
+            "biggestFamily": biggest_out,
+            "youngestParent": youngest_out,
+            "commonMonth": {"name": month_names[month_i], "n": month_counts[month_i]},
+            "namesByEra": eras,
+            "furthest": furthest_out,
+            "mostMarried": married_out,
+        }
 
     stats = {
         "totals": {
@@ -2018,9 +2290,8 @@ def main():
             "nWomen": len(marr_ages_f),
         },
         "months": month_counts,
-        "occupations": [],
-        "occupationNote": "This RootsMagic export has no OCCU occupation facts, so there is nothing honest to rank. Titles are on the Famous page instead.",
         "countries": country_births.most_common(30),
+        "facts": build_facts(),
         "earliest": early_out,
         "yearMin": earliest[0][0] if earliest else None,
         "yearMax": max((p.dy or p.by or 0) for p in people if not p.living),
@@ -2267,7 +2538,6 @@ def main():
             "t": "famous" if p.curated else p.tier,
             "tier": p.tier,
             "k": p.curated[0] if p.curated else "",
-            "e": p.evidence or evidence_for(p),
             "r": rel["labels"][p.i],
             "c": getattr(p, "_bcountry", ""),
             "p": getattr(p, "_blabel", ""),
@@ -2279,12 +2549,12 @@ def main():
     spotlight = None
     for row in famous:
         if row["k"] and rel["how"][row["i"]] in {"blood", "spouse", "marriage", "self"}:
-            spotlight = {k: row[k] for k in ("i", "n", "y", "d", "r", "e", "t", "c")}
+            spotlight = {k: row[k] for k in ("i", "n", "y", "d", "r", "t", "c")}
             break
     if spotlight is None:
         for row in famous:
             if row["tier"] == "monarch" and rel["how"][row["i"]] == "blood":
-                spotlight = {k: row[k] for k in ("i", "n", "y", "d", "r", "e", "t", "c")}
+                spotlight = {k: row[k] for k in ("i", "n", "y", "d", "r", "t", "c")}
                 break
 
     # calendar
@@ -2435,7 +2705,6 @@ def main():
                 rec["chr"] = 1
             if p.tier:
                 rec["t"] = p.tier
-                rec["e"] = p.evidence
             if p.i in rel["helen_gen"] and p.i != helen_i:
                 rec["anc"] = rel["helen_gen"][p.i]
         if p.father is not None:
@@ -2499,7 +2768,14 @@ def main():
     }
     write_json(OUT / "map" / "meta.json", map_meta)
     for c in centuries_present:
-        plist = [[pid, vals[0], vals[1], vals[2]] for pid, vals in points[c].items() if any(vals)]
+        def pack_people(pid):
+            groups = spot_notes[c].get(pid) or {}
+            packed = []
+            for kind in ("b", "d", "m"):
+                packed.extend(stub for _, stub in sorted(groups.get(kind, []), key=lambda row: -row[0]))
+            return packed
+
+        plist = [[pid, vals[0], vals[1], vals[2], pack_people(pid)] for pid, vals in points[c].items() if any(vals)]
         fl = flows[c].most_common(250)
         flist = [[a, b, n] for (a, b), n in fl]
         tag = f"m{-c}" if c < 0 else str(c)
@@ -2574,7 +2850,7 @@ def main():
         "gen1": gen_rows[0] if gen_rows else None,
         "earliest": early_out[:3],
         "includesLiving": True,
-        "exportNote": "Counts come from a RootsMagic GEDCOM of 100,303 people. Anyone born before 1945 is shown in full. Later births with no death record, and undated close relatives, stay in the tree by name only. Helen is named only. The tree is mostly ancestors, many of them medieval.",
+        "exportNote": "Counts come from a RootsMagic GEDCOM of 100,303 people. The tree is mostly ancestors, many of them medieval.",
     }
     write_json(OUT / "summary.json", summary)
 

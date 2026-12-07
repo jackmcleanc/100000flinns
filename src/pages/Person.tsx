@@ -93,14 +93,8 @@ export default function Person({ id }: { id: number }) {
 
   return (
     <main className="page">
-      <Kicker>{person.home ? "Home person" : living ? "Living relative" : person.t || "Relative"}</Kicker>
+      <Kicker>{person.home ? "Home person" : person.t || "Relative"}</Kicker>
       <h1>{person.n}</h1>
-      {person.home && (
-        <p className="deck">Everyone else on this site is measured from Helen Flinn Cryer. Nothing beyond her name is published.</p>
-      )}
-      {living && !person.home && (
-        <p className="deck">This person stays in the tree. Dates and places are not shown.</p>
-      )}
       {!living && (
         <p className="meta">
           {person.b != null && person.d == null
@@ -111,7 +105,6 @@ export default function Person({ id }: { id: number }) {
         </p>
       )}
       {person.r && person.r !== "self" && <p><strong>{cap(person.r)}</strong></p>}
-      {person.e && !living && <p className="note">{person.e}</p>}
 
       {!living && (person.bp || person.dp) && (
         <div className="grid-2" style={{ margin: "12px 0" }}>

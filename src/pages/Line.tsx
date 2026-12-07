@@ -18,10 +18,10 @@ type Card = {
 
 function sentence(card: Card): string {
   if (card.gen === 0) {
-    return "The line starts with Helen Flinn Cryer. Her dates and places are not published. Every generation after this is one step further back.";
+    return "The line starts with Helen Flinn Cryer. Every generation after this is one step further back.";
   }
   if (card.lv) {
-    return `${cap(card.r || "a parent")} of Helen, and still living. They stay in the line so the chain is not broken. No dates or places are shown.`;
+    return `${cap(card.r || "A parent")} of Helen.`;
   }
   const born = card.b != null
     ? `Born ${card.b < 0 ? `${-card.b} BC` : card.b}${card.bp ? ` in ${card.bp}` : ""}.`
@@ -35,7 +35,7 @@ export default function Line() {
   return (
     <main className="page">
       <Kicker>Story</Kicker>
-      <h1>The direct line</h1>
+      <h1>Longest line</h1>
       <p className="deck">{data?.criterion || "The oldest direct line back from Helen."}</p>
       {data && (
         <p className="note">

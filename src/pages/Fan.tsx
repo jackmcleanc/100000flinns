@@ -48,7 +48,7 @@ export default function Fan() {
     <main className="page">
       <Kicker>Tree</Kicker>
       <h1>Ancestor fan</h1>
-      <p className="deck">Helen is at the centre. Each ring is another generation. Empty slices are unknown ancestors. Colour is the birth country. Living relatives are wheat-coloured, with no place.</p>
+      <p className="deck">Helen is at the centre. Each ring is another generation. Empty slices are unknown ancestors. Colour is the birth country.</p>
       {error && <p className="empty">{error}</p>}
       {!data && !error && <Loading />}
       {data && (
@@ -80,7 +80,6 @@ export default function Fan() {
                   <Kicker>{picked === "1" ? "Centre" : pickedNode.lv ? "Living" : pickedNode.c || "Country unknown"}</Kicker>
                   <h2>{pickedNode.n}</h2>
                   {!pickedNode.lv && <p className="meta">{span(pickedNode.b, pickedNode.d) || "Dates unknown"}</p>}
-                  {pickedNode.lv && picked !== "1" && <p className="note">In the tree, without dates or places.</p>}
                   <A className="btn" to={`/person/${pickedNode.i}`}>Open their page</A>
                 </>
               ) : (

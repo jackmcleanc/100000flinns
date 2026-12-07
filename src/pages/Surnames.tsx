@@ -1,47 +1,69 @@
 import { useMemo, useState } from "react";
 import { A, Kicker, Loading, useLoad } from "../ui";
 import { centuryLabel, countryColor, yearLabel } from "../lib";
+import origins from "../surname-origins.json";
 
 type Detail = { n: string; c: number; cent: Record<string, number>; country: string; samples: [number, string, number][] };
 type River = { centuries: number[]; series: { n: string; v: number[] }[] };
 type Payload = { distinct: number; index: [string, number][]; details: Detail[]; river: River; nearRiver: River };
 
-const PALETTE = ["#7c2f2a", "#2c4d73", "#3e7a42", "#a67c3d", "#6a3e6a", "#1f4e86", "#c4652e", "#2f4a3c", "#8d7b6a", "#541e1c"];
+const PALETTE = ["#7c2f2a", "#2c4d73", "#3e7a42", "#a67c3d", "#6a3e6a", "#1f4e86", "#c4652e", "#2f4a3c", "#8d7b6a", "#541e1c", "#8a4d5c", "#3a5f82"];
 
-function RiverChart({ river }: { river: River }) {
-  const width = 640;
-  const height = 280;
-  const pad = 28;
-  const { paths, max } = useMemo(() => {
-    const totals = river.centuries.map((_, i) => river.series.reduce((sum, s) => sum + (s.v[i] || 0), 0));
-    const peak = Math.max(1, ...totals);
-    const baseline = totals.map((t) => -t / 2);
-    const cursor = baseline.slice();
-    const built = river.series.map((series) => {
-      const top = series.v.map((v, i) => cursor[i] + v);
-      const x = (i: number) => pad + (i * (width - pad * 2)) / Math.max(1, river.centuries.length - 1);
-      const y = (v: number) => height / 2 - (v / peak) * (height - 50);
-      let d = `M ${x(0)} ${y(cursor[0])}`;
-      for (let i = 1; i < river.centuries.length; i++) d += ` L ${x(i)} ${y(cursor[i])}`;
-      for (let i = river.centuries.length - 1; i >= 0; i--) d += ` L ${x(i)} ${y(top[i])}`;
-      d += " Z";
-      for (let i = 0; i < cursor.length; i++) cursor[i] = top[i];
-      return d;
+function RiverChart({
+  centuries,
+  series,
+  totals,
+  share,
+  onPick,
+}: {
+  centuries: number[];
+  series: { n: string; v: number[] }[];
+  totals: number[];
+  share: boolean;
+  onPick: (index: number) => void;
+}) {
+  const width = 720;
+  const height = 320;
+  const left = 8;
+  const bottom = 62;
+  const top = 12;
+  const plotW = width - left - 8;
+  const plotH = height - bottom - top;
+  const shown = series.map((item) => ({
+    n: item.n,
+    v: item.v.map((value, i) => (share ? (totals[i] ? (100 * value) / totals[i] : 0) : value)),
+  }));
+  const colMax = centuries.map((_, i) => shown.reduce((sum, item) => sum + (item.v[i] || 0), 0));
+  const peak = Math.max(1, ...colMax);
+  const x = (i: number) => left + ((i + 0.5) * plotW) / centuries.length;
+  const y = (v: number) => top + (1 - v / peak) * plotH;
+  const cursor = centuries.map(() => top + plotH);
+  const paths = shown.map((item) => {
+    const topEdge = item.v.map((value, i) => cursor[i] - (value / peak) * plotH);
+    let d = `M ${x(0) - plotW / centuries.length / 2} ${cursor[0]}`;
+    centuries.forEach((_, i) => {
+      d += ` L ${x(i) - plotW / centuries.length / 2} ${topEdge[i]} L ${x(i) + plotW / centuries.length / 2} ${topEdge[i]}`;
     });
-    return { paths: built, max: peak };
-  }, [river]);
-
+    for (let i = centuries.length - 1; i >= 0; i--) {
+      d += ` L ${x(i) + plotW / centuries.length / 2} ${cursor[i]} L ${x(i) - plotW / centuries.length / 2} ${cursor[i]}`;
+    }
+    d += " Z";
+    centuries.forEach((_, i) => {
+      cursor[i] = topEdge[i];
+    });
+    return d;
+  });
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label="Surname river">
       {paths.map((d, i) => (
-        <path key={river.series[i].n} d={d} fill={PALETTE[i % PALETTE.length]} opacity={river.series[i].n === "Other surnames" ? 0.35 : 0.9} />
+        <path key={shown[i].n} d={d} fill={PALETTE[i % PALETTE.length]} />
       ))}
-      {river.centuries.map((c, i) => (
-        <text key={c} x={28 + (i * (width - 56)) / Math.max(1, river.centuries.length - 1)} y={height - 6} textAnchor="middle" fontSize="10" fill="#5c4b3c">
-          {String(c).slice(2)}
-        </text>
+      {centuries.map((c, i) => (
+        <g key={c} onClick={() => onPick(i)} style={{ cursor: "pointer" }}>
+          <rect x={left + (i * plotW) / centuries.length} y={top} width={plotW / centuries.length} height={plotH} fill="transparent" />
+          <text x={x(i)} y={height - 18} textAnchor="end" fontSize="12" fill="#241910" transform={`rotate(-40 ${x(i)} ${height - 18})`}>{centuryLabel(c)}</text>
+        </g>
       ))}
-      <text x="8" y="16" fontSize="10" fill="#5c4b3c">{max.toLocaleString("en-GB")}</text>
     </svg>
   );
 }
@@ -50,6 +72,8 @@ export default function Surnames() {
   const { data, error } = useLoad<Payload>("/data/surnames.json");
   const [q, setQ] = useState("");
   const [near, setNear] = useState(false);
+  const [share, setShare] = useState(false);
+  const [tip, setTip] = useState(4);
   const [pick, setPick] = useState("Flinn");
   const matches = useMemo(() => {
     if (!data) return [];
@@ -71,17 +95,19 @@ export default function Surnames() {
       {data && (
         <>
           <div className="row">
-            <button className={!near ? "chip on" : "chip"} type="button" onClick={() => setNear(false)}>Most common</button>
+            <button className={!near ? "chip on" : "chip"} type="button" onClick={() => setNear(false)}>Top surnames</button>
             <button className={near ? "chip on" : "chip"} type="button" onClick={() => setNear(true)}>Near family</button>
+            <button className={share ? "chip on" : "chip"} type="button" onClick={() => setShare((value) => !value)}>{share ? "Share of century" : "Counts"}</button>
           </div>
           <div className="card" style={{ marginTop: 12 }}>
-            <RiverChart river={near ? data.nearRiver : data.river} />
-            <div className="legend">
-              {(near ? data.nearRiver : data.river).series.map((s, i) => (
-                <span key={s.n}><i style={{ background: PALETTE[i % PALETTE.length] }} />{s.n}</span>
-              ))}
-            </div>
+            <RiverView data={data} near={near} share={share} tip={tip} onPick={setTip} />
           </div>
+          <section className="card" style={{ marginTop: 12 }}>
+            <h2>Name origins</h2>
+            {Object.entries(origins).map(([name, text]) => (
+              <p key={name}><button type="button" className="text-btn" onClick={() => setPick(name)}><strong>{name}.</strong></button> {text}</p>
+            ))}
+          </section>
           <div className="grid-2" style={{ marginTop: 12 }}>
             <section className="card">
               <input className="search" value={q} placeholder="Find a surname" aria-label="Find a surname" onChange={(e) => setQ(e.target.value)} />
@@ -100,6 +126,7 @@ export default function Surnames() {
               {!detail && <p className="note">This surname is in the index. Open a person search for individual records if it is rare.</p>}
               {detail && (
                 <>
+                  <p>{(origins as Record<string, string>)[detail.n] || Object.entries(origins).find(([name]) => name.toLowerCase() === detail.n.toLowerCase())?.[1] || "The origin of this surname is not recorded here."}</p>
                   <p className="meta">{detail.c.toLocaleString("en-GB")} people{detail.country ? ` · often born in ${detail.country}` : ""}</p>
                   <ul>
                     {Object.entries(detail.cent).sort((a, b) => Number(a[0]) - Number(b[0])).map(([c, n]) => (
@@ -120,5 +147,48 @@ export default function Surnames() {
         </>
       )}
     </main>
+  );
+}
+
+function RiverView({
+  data, near, share, tip, onPick,
+}: {
+  data: Payload;
+  near: boolean;
+  share: boolean;
+  tip: number;
+  onPick: (index: number) => void;
+}) {
+  const centuries = data.river.centuries;
+  const totals = centuries.map((_, i) => data.river.series.reduce((sum, series) => sum + (series.v[i] || 0), 0));
+  const names = near
+    ? ["Flinn", "Asher", "Bradshaw", "Robertson", "Barclay", "Taylor", "Martin", "Stewart"]
+    : [...data.details].sort((a, b) => b.c - a.c).slice(0, 12).map((row) => row.n);
+  const byName = new Map(data.details.map((row) => [row.n.toLowerCase(), row]));
+  const series = names.map((name) => {
+    const row = byName.get(name.toLowerCase());
+    return { n: row?.n || name, v: centuries.map((c) => row?.cent[String(c)] || 0) };
+  }).filter((row) => row.v.some((value) => value > 0));
+  const index = Math.max(0, Math.min(tip, centuries.length - 1));
+  return (
+    <>
+      <p className="note">Tap a century. {share ? "Each band is that name’s share of births in the century." : "Counts only — other surnames are left out so these ones stay visible."}</p>
+      <RiverChart centuries={centuries} series={series} totals={totals} share={share} onPick={onPick} />
+      <div className="legend">
+        {series.map((row, i) => (
+          <span key={row.n}><i style={{ background: PALETTE[i % PALETTE.length] }} />{row.n}</span>
+        ))}
+      </div>
+      <div className="river-tip">
+        <strong>{centuryLabel(centuries[index])}</strong>
+        <ul>
+          {series.map((row, i) => {
+            const count = data.details.find((item) => item.n === row.n)?.cent[String(centuries[index])] || row.v[index];
+            const pct = totals[index] ? Math.round((1000 * count) / totals[index]) / 10 : 0;
+            return <li key={row.n}><i style={{ background: PALETTE[i % PALETTE.length] }} />{row.n}: {count.toLocaleString("en-GB")} ({pct}%)</li>;
+          })}
+        </ul>
+      </div>
+    </>
   );
 }

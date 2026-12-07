@@ -95,8 +95,7 @@ export default function Famous() {
       <Kicker>People</Kicker>
       <h1>Famous Flinns</h1>
       <p className="deck">
-        Titles are taken from the family file. A monarch, prince, noble, saint or knight is listed only when the file itself records that title.
-        Well-known names are included only when the name and the dates agree. Nothing here is an independent proof of fame.
+        Monarchs, princes, nobles, saints and knights, and a few well-known names whose dates agree. This is not an independent proof of fame.
       </p>
       <form
         className="row"
@@ -123,7 +122,7 @@ export default function Famous() {
             {peopleHits.map((row) => (
               <A key={row[0]} className="result" to={`/person/${row[0]}`} style={{ display: "block" }}>
                 <strong>{row[1]}</strong>
-                <div className="meta">{row[2] ? yearLabel(row[2]) : "Living relative, or year unknown"}{row[4] ? ` · ${row[4]}` : row[3] ? ` · ${row[3]}` : ""}</div>
+                <div className="meta">{row[2] ? yearLabel(row[2]) : ""}{row[4] ? ` · ${row[4]}` : row[3] ? ` · ${row[3]}` : ""}</div>
               </A>
             ))}
           </div>
@@ -168,7 +167,6 @@ export default function Famous() {
               {row.p ? ` · ${row.p}` : row.c ? ` · ${row.c}` : ""}
             </p>
             <p><strong>{cap(row.r || "Relationship not recorded")}</strong></p>
-            <p className="note">{row.e}</p>
           </article>
         ))}
       </div>

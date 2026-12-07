@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { A, Bars, Kicker, Loading, useLoad } from "../ui";
 import { cap, centuryLabel, yearLabel } from "../lib";
+import origins from "../surname-origins.json";
 
-type Oldest = { i: number; n: string; b: number; d: number; age: number; p: string; r: string };
+type Oldest = { i: number; n: string; b: number; d: number; age: number; bd?: string; dd?: string; p: string; r: string };
 type Early = { i: number; n: string; y: number; p: string; r: string };
 type Stats = {
   totals: Record<string, number>;
@@ -20,9 +22,22 @@ type Stats = {
     nWomen: number;
   };
   months: number[];
-  occupations: unknown[];
-  occupationNote: string;
   countries: [string, number][];
+  facts?: {
+    children: { c: number; n: number; mean: number; median: number }[];
+    moved: {
+      both: number; moved: number; share: number;
+      pairs: { from: string; to: string; n: number }[];
+      byCentury: { c: number; both: number; moved: number }[];
+    };
+    longestAncestor: { i: number; n: string; age: number; bd: string; dd: string; r: string } | null;
+    biggestFamily: { kids: number; father: string; mother: string; fi: number | null; mi: number | null };
+    youngestParent: { age: number; i: number; n: string; child: string; ci: number; r: string } | null;
+    commonMonth: { name: string; n: number };
+    namesByEra: { c: number; name: string; n: number }[];
+    furthest: { i: number; n: string; km: number; from: string; to: string; r: string } | null;
+    mostMarried: { i: number; n: string; nSpouses: number; r: string } | null;
+  };
   earliest: Early[];
   yearMin: number | null;
   yearMax: number | null;
@@ -32,10 +47,14 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 export default function Stats() {
   const { data, error } = useLoad<Stats>("/data/stats.json");
+  const [pickedSurname, setPickedSurname] = useState<string | null>(null);
   if (error) return <main className="page"><p className="empty">{error}</p></main>;
   if (!data) return <main className="page"><Loading /></main>;
-  const life = data.lifespan.filter((row) => row.c >= 800 && row.c <= 1900);
-  const maxMed = Math.max(1, ...life.map((row) => row.p75 || row.median));
+  const life = data.lifespan.filter((row) => row.n >= 200 && row.c >= 200 && row.c <= 1800);
+  const originText = (name: string) => {
+    const key = Object.keys(origins).find((item) => item.toLowerCase() === name.toLowerCase());
+    return key ? (origins as Record<string, string>)[key] : "The origin of this surname is not recorded here.";
+  };
 
   return (
     <main className="page">
@@ -43,30 +62,17 @@ export default function Stats() {
       <h1>The numbers</h1>
       <p className="deck">
         From {data.yearMin != null ? yearLabel(data.yearMin) : "the earliest dated record"} to {yearLabel(data.yearMax)}.
-        Living relatives are counted in the total, and left out of the date charts.
       </p>
       <section className="grid-3">
-        <div className="stat"><b>{data.totals.people.toLocaleString("en-GB")}</b><span>people, including living relatives</span></div>
+        <div className="stat"><b>{data.totals.people.toLocaleString("en-GB")}</b><span>people in the file</span></div>
         <div className="stat"><b>{data.totals.families.toLocaleString("en-GB")}</b><span>families</span></div>
-        <div className="stat"><b>{data.totals.marriages.toLocaleString("en-GB")}</b><span>dated marriages of people who have died</span></div>
+        <div className="stat"><b>{data.totals.marriages.toLocaleString("en-GB")}</b><span>dated marriages</span></div>
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>
         <h2>Lifespan by century of birth</h2>
-        <p className="note">Median age, with the middle half of ages shaded. Only ages from 1 to 105, so a bad date does not stretch the chart.</p>
-        <svg viewBox={`0 0 ${life.length * 36} 180`} width="100%" role="img" aria-label="Median lifespan by century">
-          {life.map((row, i) => {
-            const x = i * 36 + 8;
-            const y = (v: number) => 150 - (v / maxMed) * 130;
-            return (
-              <g key={row.c}>
-                <rect x={x} y={y(row.p75)} width="16" height={Math.max(2, y(row.p25) - y(row.p75))} fill="#e7d3ae" />
-                <circle cx={x + 8} cy={y(row.median)} r="4" fill="#7c2f2a" />
-                <text x={x + 8} y="172" textAnchor="middle" fontSize="9" fill="#5c4b3c">{String(row.c).slice(2)}</text>
-              </g>
-            );
-          })}
-        </svg>
+        <p className="note">Median age at death. Centuries with fewer than 200 people who have both a birth year and a death year are left off, including the thin 1900s sample. Ages under 1 or over 110 are left out. Ages are not capped at 105.</p>
+        <LifespanChart rows={life} />
       </section>
 
       <div className="grid-2" style={{ marginTop: 12 }}>
@@ -76,7 +82,14 @@ export default function Stats() {
         </section>
         <section className="card">
           <h2>Surnames</h2>
-          <Bars rows={data.topSurnames.slice(0, 12).map(([label, value]) => ({ label, value }))} />
+          <p className="note">Tap a name for its origin.</p>
+          {data.topSurnames.slice(0, 12).map(([label, value]) => (
+            <button key={label} type="button" className="bar-row surname-btn" onClick={() => setPickedSurname(label)}>
+              <span className="bar-label">{label}</span>
+              <span className="bar-track"><span style={{ width: `${(100 * value) / data.topSurnames[0][1]}%` }} /></span>
+              <b>{value.toLocaleString("en-GB")}</b>
+            </button>
+          ))}
         </section>
       </div>
 
@@ -119,7 +132,7 @@ export default function Stats() {
       </section>
 
       <section className="card" style={{ marginTop: 12 }}>
-        <h2>Birthplaces by country</h2>
+        <h2>Birth countries of everyone in the tree</h2>
         <Bars rows={data.countries.slice(0, 12).map(([label, value]) => ({ label, value }))} />
       </section>
 
@@ -134,7 +147,7 @@ export default function Stats() {
                 <tr key={row.i}>
                   <td><A to={`/person/${row.i}`}>{row.n}</A><div className="meta">{row.p}</div></td>
                   <td>{row.age}</td>
-                  <td>{row.b}–{row.d}</td>
+                  <td>{row.bd && row.dd ? `${row.bd} – ${row.dd}` : `${row.b}–${row.d}`}</td>
                   <td>{cap(row.r)}</td>
                 </tr>
               ))}
@@ -154,10 +167,101 @@ export default function Stats() {
         </ul>
       </section>
 
-      <section className="card" style={{ marginTop: 12 }}>
-        <h2>Occupations</h2>
-        <p>{data.occupationNote}</p>
-      </section>
+      {data.facts && <Facts facts={data.facts} />}
+      {pickedSurname && (
+        <div className="sheet-backdrop" onClick={() => setPickedSurname(null)}>
+          <aside className="origin-pop" role="dialog" aria-label={pickedSurname} onClick={(event) => event.stopPropagation()}>
+            <h2>{pickedSurname}</h2>
+            <p>{originText(pickedSurname)}</p>
+            <button className="btn" type="button" onClick={() => setPickedSurname(null)}>Close</button>
+          </aside>
+        </div>
+      )}
     </main>
+  );
+}
+
+function LifespanChart({ rows }: { rows: { c: number; n: number; median: number }[] }) {
+  const w = 640;
+  const h = 220;
+  const left = 36;
+  const bottom = 54;
+  const top = 16;
+  const maxY = 100;
+  const x = (i: number) => left + (i * (w - left - 8)) / Math.max(1, rows.length - 1);
+  const y = (v: number) => top + (1 - v / maxY) * (h - bottom - top);
+  const line = rows.map((row, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(row.median)}`).join(" ");
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Median lifespan by century">
+      {[0, 25, 50, 75, 100].map((tick) => (
+        <g key={tick}>
+          <line x1={left} x2={w - 8} y1={y(tick)} y2={y(tick)} stroke="rgba(36,25,16,0.12)" />
+          <text x={4} y={y(tick) + 4} fontSize="11" fill="#5c4b3c">{tick}</text>
+        </g>
+      ))}
+      <path d={line} fill="none" stroke="#7c2f2a" strokeWidth="2.5" />
+      {rows.map((row, i) => (
+        <g key={row.c}>
+          <circle cx={x(i)} cy={y(row.median)} r="4" fill="#7c2f2a" />
+          <text x={x(i)} y={h - 28} textAnchor="end" fontSize="11" fill="#241910" transform={`rotate(-45 ${x(i)} ${h - 28})`}>{centuryLabel(row.c)}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function Facts({ facts }: { facts: NonNullable<Stats["facts"]> }) {
+  const kids = facts.children.filter((row) => row.c >= 800 && row.c <= 1900);
+  const w = 640;
+  const h = 200;
+  const left = 28;
+  const bottom = 46;
+  const maxY = Math.max(4, ...kids.map((row) => row.mean));
+  const x = (i: number) => left + (i * (w - left - 8)) / Math.max(1, kids.length - 1);
+  const y = (v: number) => 12 + (1 - v / maxY) * (h - bottom - 12);
+  const path = (key: "mean" | "median") => kids.map((row, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(row[key])}`).join(" ");
+  return (
+    <>
+      <section className="card" style={{ marginTop: 12 }}>
+        <h2>Children in a family, over time</h2>
+        <p className="note">Mean and median number of recorded children. A family is dated by the marriage year, or by the first child’s birth if there is no marriage year. Early centuries are likely under-recorded, and families with no dated children are missing, so the early averages sit high.</p>
+        <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Children per family by century">
+          <path d={path("mean")} fill="none" stroke="#7c2f2a" strokeWidth="2.5" />
+          <path d={path("median")} fill="none" stroke="#2f6b4f" strokeWidth="2.5" />
+          {kids.map((row, i) => (
+            <text key={row.c} x={x(i)} y={h - 16} textAnchor="middle" fontSize="11" fill="#241910">{centuryLabel(row.c)}</text>
+          ))}
+        </svg>
+        <div className="legend">
+          <span><i style={{ background: "#7c2f2a" }} />Mean</span>
+          <span><i style={{ background: "#2f6b4f" }} />Median</span>
+        </div>
+      </section>
+      <section className="card" style={{ marginTop: 12 }}>
+        <h2>Moved country</h2>
+        <p>
+          <strong>{facts.moved.moved.toLocaleString("en-GB")}</strong> people were born in one country and died in another,
+          out of <strong>{facts.moved.both.toLocaleString("en-GB")}</strong> with both a birthplace and a death or burial place
+          ({facts.moved.share}%). England, Scotland, Wales and Northern Ireland are not counted as a move to or from the label “United Kingdom”.
+        </p>
+        <ul>
+          {facts.moved.pairs.slice(0, 6).map((pair) => (
+            <li key={`${pair.from}-${pair.to}`}>{pair.from} → {pair.to}: {pair.n.toLocaleString("en-GB")}</li>
+          ))}
+        </ul>
+      </section>
+      <section className="card" style={{ marginTop: 12 }}>
+        <h2>From the records</h2>
+        <ul className="facts">
+          {facts.longestAncestor && <li>Longest-lived direct ancestor with exact dates: <A to={`/person/${facts.longestAncestor.i}`}>{facts.longestAncestor.n}</A>, {facts.longestAncestor.age} ({facts.longestAncestor.bd} – {facts.longestAncestor.dd}). {cap(facts.longestAncestor.r)}.</li>}
+          <li>Largest recorded family: {facts.biggestFamily.kids} children{facts.biggestFamily.father || facts.biggestFamily.mother ? `, ${[facts.biggestFamily.father, facts.biggestFamily.mother].filter(Boolean).join(" and ")}` : ""}.</li>
+          {facts.youngestParent && <li>Youngest parent in the dated records: <A to={`/person/${facts.youngestParent.i}`}>{facts.youngestParent.n}</A>, about {facts.youngestParent.age} at the birth of {facts.youngestParent.child}.</li>}
+          <li>Most common birth month, where a month is recorded: {facts.commonMonth.name} ({facts.commonMonth.n.toLocaleString("en-GB")}).</li>
+          {facts.namesByEra.map((era) => <li key={era.c}>Most common given name in the {centuryLabel(era.c)}: {era.name} ({era.n.toLocaleString("en-GB")}).</li>)}
+          {facts.furthest && <li>Furthest plotted journey from birthplace to death place: <A to={`/person/${facts.furthest.i}`}>{facts.furthest.n}</A>, about {facts.furthest.km.toLocaleString("en-GB")} km, {facts.furthest.from} to {facts.furthest.to}.</li>}
+          {facts.mostMarried && <li>Most marriages recorded: <A to={`/person/${facts.mostMarried.i}`}>{facts.mostMarried.n}</A>, {facts.mostMarried.nSpouses} spouses.</li>}
+        </ul>
+      </section>
+    </>
   );
 }

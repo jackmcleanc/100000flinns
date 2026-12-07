@@ -10,16 +10,18 @@ export default function Homelands() {
     <main className="page">
       <Kicker>Places</Kicker>
       <h1>Family homelands</h1>
-      <p className="deck">Places ranked by how many people in the file were born there. A town that could not be pinned down is counted with its county or country.</p>
+      <p className="deck">Birthplaces of everyone in the tree. The country totals match the Stats page. The place list below is finer: a bare country name means the record could only be located to that country, so France can outrank any single English county even though more people were born in England.</p>
       {error && <p className="empty">{error}</p>}
       {!data && !error && <Loading />}
       {data && (
         <>
+          <h2>Birth countries of everyone in the tree</h2>
           <div className="legend" style={{ marginBottom: 12 }}>
             {data.countries.slice(0, 8).map(([name, count]) => (
               <span key={name}><i style={{ background: countryColor(name) }} />{name} · {count.toLocaleString("en-GB")}</span>
             ))}
           </div>
+          <h2>Recorded birthplaces</h2>
           <ol className="stack" style={{ padding: 0, listStyle: "none" }}>
             {data.places.map((place, index) => (
               <li key={place.n} className="card" style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 12 }}>

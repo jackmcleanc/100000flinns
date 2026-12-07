@@ -17,15 +17,15 @@ import Line from "./pages/Line";
 const LINKS = [
   ["/", "Home"],
   ["/map", "Map"],
-  ["/famous", "Famous"],
-  ["/fan", "Fan"],
+  ["/famous", "Famous Flinns"],
+  ["/fan", "Ancestor fan"],
   ["/generations", "Generations"],
-  ["/line", "Direct line"],
+  ["/line", "Longest line"],
   ["/stats", "Stats"],
   ["/surnames", "Surnames"],
   ["/names", "First names"],
   ["/homelands", "Homelands"],
-  ["/history", "History"],
+  ["/history", "World history"],
   ["/lifespans", "Lifespans"],
 ] as const;
 
@@ -61,7 +61,7 @@ export default function App() {
       "/famous": "Famous Flinns",
       "/fan": "Ancestor fan · 100,000 Flinns",
       "/generations": "Completeness · 100,000 Flinns",
-      "/line": "Direct line · 100,000 Flinns",
+      "/line": "Longest line · 100,000 Flinns",
       "/stats": "Statistics · 100,000 Flinns",
       "/surnames": "Surnames · 100,000 Flinns",
       "/names": "First names · 100,000 Flinns",

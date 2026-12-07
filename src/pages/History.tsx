@@ -14,7 +14,7 @@ export default function HistoryPage() {
       <h1>The family in world history</h1>
       <p className="deck">
         Direct ancestors of Helen who were alive, as far as the dates allow, when these events happened.
-        The closest generations are named. Living relatives are not given ages.
+        The closest generations are named.
       </p>
       {error && <p className="empty">{error}</p>}
       {!data && !error && <Loading />}

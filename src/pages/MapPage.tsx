@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Kicker, Loading } from "../ui";
-import { centuryLabel, centuryTag, load } from "../lib";
+import { A, Kicker, Loading } from "../ui";
+import { cap, centuryLabel, centuryTag, load, span, yearLabel } from "../lib";
 
 type Place = [string, number, number, string];
-type Century = { p: [number, number, number, number][]; f: [number, number, number][] };
+type MapPerson = [number, string, string, number | null, number | null, number | null, string, string, string, string];
+type Century = { p: [number, number, number, number, MapPerson[]?][]; f: [number, number, number][] };
+type Sheet = { place: string; people: MapPerson[]; focus: number | null };
+
+const KIND: Record<string, string> = { b: "Born", d: "Died", m: "Married" };
 
 export default function MapPage() {
   const host = useRef<HTMLDivElement>(null);
@@ -17,6 +21,22 @@ export default function MapPage() {
   const [flowsOn, setFlowsOn] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [century, setCentury] = useState<Century | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const openRef = useRef<(place: string, people: MapPerson[]) => void>(() => {});
+  openRef.current = (place, people) => {
+    setPlaying(false);
+    const unique: MapPerson[] = [];
+    const seen = new Set<string>();
+    for (const person of people) {
+      const key = `${person[0]}:${person[2]}:${person[3]}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(person);
+      if (unique.length >= 24) break;
+    }
+    setSheet({ place, people: unique, focus: unique.length === 1 ? 0 : null });
+  };
   const flowsRef = useRef<Century["f"]>([]);
   const placesRef = useRef<Place[]>([]);
   const flowsOnRef = useRef(true);
@@ -60,14 +80,25 @@ export default function MapPage() {
         attribution: "&copy; OpenStreetMap",
         maxZoom: 18,
       }).addTo(map);
-      const cluster = (L as unknown as { markerClusterGroup: (o: object) => typeof clusterRef.current }).markerClusterGroup({
+      const cluster = (L as unknown as { markerClusterGroup: (o: object) => import("leaflet").Layer & { on: Function; clearLayers: () => void; addLayer: (layer: unknown) => void } }).markerClusterGroup({
         showCoverageOnHover: false,
         maxClusterRadius: 46,
         spiderfyOnMaxZoom: true,
+        zoomToBoundsOnClick: false,
       });
-      map.addLayer(cluster as unknown as import("leaflet").Layer);
+      cluster.on("clusterclick", (event: { layer: { getAllChildMarkers: () => { flinnPeople?: MapPerson[]; flinnPlace?: string }[] } }) => {
+        const people: MapPerson[] = [];
+        let place = "";
+        for (const marker of event.layer.getAllChildMarkers()) {
+          if (!place && marker.flinnPlace) place = marker.flinnPlace;
+          people.push(...(marker.flinnPeople || []));
+        }
+        openRef.current(place || "These places", people);
+      });
+      map.addLayer(cluster);
       mapRef.current = map;
       clusterRef.current = cluster;
+      setMapReady(true);
       const canvas = canvasRef.current;
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const draw = () => {
@@ -156,11 +187,13 @@ export default function MapPage() {
           fillColor: mode === "death" ? "#2f4a3c" : mode === "marriage" ? "#a67c3d" : "#7c2f2a",
           fillOpacity: 0.82,
         });
-        const bits = [`<strong>${place[0]}</strong>`];
-        if (row[1]) bits.push(`${row[1].toLocaleString("en-GB")} births`);
-        if (row[2]) bits.push(`${row[2].toLocaleString("en-GB")} deaths`);
-        if (row[3]) bits.push(`${row[3].toLocaleString("en-GB")} marriages`);
-        marker.bindTooltip(bits.join("<br>"), { direction: "top" });
+        const wanted = mode === "birth" ? "b" : mode === "death" ? "d" : mode === "marriage" ? "m" : "";
+        const named = (row[4] || []).filter((person) => !wanted || person[2] === wanted);
+        const dot = marker as unknown as { flinnPeople?: MapPerson[]; flinnPlace?: string };
+        dot.flinnPeople = named;
+        dot.flinnPlace = place[0];
+        marker.on("click", () => openRef.current(place[0], named));
+        marker.bindTooltip(`${place[0]} · ${count.toLocaleString("en-GB")}`, { direction: "top" });
         cluster.addLayer(marker);
         bounds.push([place[1], place[2]]);
       }
@@ -169,7 +202,7 @@ export default function MapPage() {
     return () => {
       live = false;
     };
-  }, [century, mode, places]);
+  }, [century, mode, places, mapReady]);
 
   useEffect(() => {
     if (!playing || !meta) return;
@@ -180,6 +213,24 @@ export default function MapPage() {
   }, [playing, meta]);
 
   const start = meta?.centuries[index];
+
+function PersonNote({ person, place }: { person: MapPerson; place: string }) {
+  const [id, name, kind, year, born, died, rel, title, parents, spouse] = person;
+  const event = `${KIND[kind] || "Recorded"} here${year != null ? ` in ${yearLabel(year)}` : ""}`;
+  const life = born != null || died != null ? (died == null && born != null ? `Born ${yearLabel(born)}` : span(born, died)) : "";
+  return (
+    <div>
+      <p className="kicker">{title || "A relative"}</p>
+      <p className="who">{name}</p>
+      {life && <p className="meta">{life}</p>}
+      <p>{event}{place ? `, ${place}` : ""}.</p>
+      {rel && <p><strong>{cap(rel)}</strong></p>}
+      {parents && <p className="meta">Parents: {parents}</p>}
+      {spouse && <p className="meta">Spouse: {spouse}</p>}
+      <A className="btn" to={`/person/${id}`}>Open their page</A>
+    </div>
+  );
+}
 
   return (
     <main className="page">
@@ -214,15 +265,38 @@ export default function MapPage() {
           <button className={flowsOn ? "chip on" : "chip"} type="button" onClick={() => setFlowsOn((v) => !v)}>
             Migration arcs
           </button>
-          <button className="chip" type="button" disabled title="This export has no residence events">
-            Residence
-          </button>
         </div>
-        {meta?.note && <p className="note">{meta.note}</p>}
       </div>
       <div className="map-wrap" style={{ marginTop: 12 }}>
         <div ref={host} style={{ height: "100%" }} />
         <canvas ref={canvasRef} className="mig-canvas" />
+        {sheet && (
+          <aside className="map-sheet" role="dialog" aria-label={sheet.place}>
+            <div className="row">
+              {sheet.focus != null && sheet.people.length > 1 && (
+                <button className="chip" type="button" onClick={() => setSheet({ ...sheet, focus: null })}>List</button>
+              )}
+              <button className="chip" type="button" onClick={() => setSheet(null)}>Close</button>
+            </div>
+            <h2>{sheet.place}</h2>
+            {sheet.focus == null && (
+              <ul className="map-people">
+                {sheet.people.map((person, i) => (
+                  <li key={`${person[0]}-${person[2]}-${i}`}>
+                    <button type="button" onClick={() => setSheet({ ...sheet, focus: i })}>
+                      <strong>{person[1]}</strong>
+                      <span>{KIND[person[2]] || "Recorded"}{person[3] != null ? ` ${yearLabel(person[3])}` : ""}{person[6] ? ` · ${person[6]}` : ""}</span>
+                    </button>
+                  </li>
+                ))}
+                {sheet.people.length === 0 && <li className="note">No named people for this view.</li>}
+              </ul>
+            )}
+            {sheet.focus != null && sheet.people[sheet.focus] && (
+              <PersonNote person={sheet.people[sheet.focus]} place={sheet.place} />
+            )}
+          </aside>
+        )}
       </div>
     </main>
   );
