@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { A, Kicker, Loading } from "../ui";
+import { A, Kicker, Loading, WikiNote } from "../ui";
 import { cap, centuryLabel, centuryTag, load, span, yearLabel } from "../lib";
 
 type Place = [string, number, number, string];
@@ -225,6 +225,7 @@ function PersonNote({ person, place }: { person: MapPerson; place: string }) {
       {life && <p className="meta">{life}</p>}
       <p>{event}{place ? `, ${place}` : ""}.</p>
       {rel && <p><strong>{cap(rel)}</strong></p>}
+      <WikiNote id={id} />
       {parents && <p className="meta">Parents: {parents}</p>}
       {spouse && <p className="meta">Spouse: {spouse}</p>}
       <A className="btn" to={`/person/${id}`}>Open their page</A>

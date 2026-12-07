@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { A, Kicker, Loading } from "../ui";
+import { A, Kicker, Loading, WikiNote } from "../ui";
 import {
   EDGE,
   cap,
@@ -105,6 +105,7 @@ export default function Person({ id }: { id: number }) {
         </p>
       )}
       {person.r && person.r !== "self" && <p><strong>{cap(person.r)}</strong></p>}
+      {!living && <WikiNote id={person.i} />}
 
       {!living && (person.bp || person.dp) && (
         <div className="grid-2" style={{ margin: "12px 0" }}>

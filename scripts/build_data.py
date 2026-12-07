@@ -2914,6 +2914,12 @@ def main():
                 break
     if line:
         log(f"Direct line: {line['depth']} generations to {public_name(people[line['end']], helen_i)} b.{year_label(line['year'])}")
+    wiki_cache = GAZ / "wiki-summaries.json"
+    if wiki_cache.exists():
+        cached = json.loads(wiki_cache.read_text(encoding="utf-8"))
+        public_wiki = {pid: {"u": row["u"], "s": row["s"]} for pid, row in cached.items() if row.get("s")}
+        write_json(OUT / "wiki.json", public_wiki)
+        log(f"Restored {len(public_wiki)} Wikipedia summaries from cache")
     log(f"Done in {time.time()-t0:.1f}s")
     # size
     total = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())

@@ -78,6 +78,31 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }
 
+let wikiPromise: Promise<Record<string, { u: string; s: string }>> | null = null;
+
+export function WikiNote({ id }: { id: number }) {
+  const [row, setRow] = useState<{ u: string; s: string } | null>(null);
+  useEffect(() => {
+    if (!wikiPromise) {
+      wikiPromise = load<Record<string, { u: string; s: string }>>("/data/wiki.json").catch(() => ({}));
+    }
+    let live = true;
+    wikiPromise.then((map) => {
+      if (live) setRow(map[String(id)] || null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  if (!row) return null;
+  return (
+    <p className="note">
+      {row.s}{" "}
+      <a href={row.u} target="_blank" rel="noreferrer">Read more on Wikipedia</a>
+    </p>
+  );
+}
+
 export function Kicker({ children }: { children: ReactNode }) {
   return <p className="kicker">{children}</p>;
 }

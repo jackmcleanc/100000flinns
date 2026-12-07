@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { A, Kicker, Loading, useLoad } from "../ui";
+import { A, Kicker, Loading, useLoad, WikiNote } from "../ui";
 import { cap, centuryStart, centuryTag, load, yearLabel } from "../lib";
 
 type FamousRow = {
@@ -120,10 +120,11 @@ export default function Famous() {
           {peopleHits.length === 0 && <p className="note">No matching person under that spelling.</p>}
           <div className="stack">
             {peopleHits.map((row) => (
-              <A key={row[0]} className="result" to={`/person/${row[0]}`} style={{ display: "block" }}>
-                <strong>{row[1]}</strong>
+              <article key={row[0]} className="result">
+                <A to={`/person/${row[0]}`}><strong>{row[1]}</strong></A>
                 <div className="meta">{row[2] ? yearLabel(row[2]) : ""}{row[4] ? ` · ${row[4]}` : row[3] ? ` · ${row[3]}` : ""}</div>
-              </A>
+                <WikiNote id={row[0]} />
+              </article>
             ))}
           </div>
           {placeHits && placeHits.length > 0 && (
@@ -167,6 +168,7 @@ export default function Famous() {
               {row.p ? ` · ${row.p}` : row.c ? ` · ${row.c}` : ""}
             </p>
             <p><strong>{cap(row.r || "Relationship not recorded")}</strong></p>
+            <WikiNote id={row.i} />
           </article>
         ))}
       </div>
