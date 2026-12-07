@@ -30,30 +30,6 @@ function sentence(card: Card): string {
   return `${cap(card.r)}. ${born}${died}`;
 }
 
-function Legendary() {
-  return (
-    <section className="legend-continue" aria-label="Legendary continuation">
-      <Kicker>Legend and tradition</Kicker>
-      <h2>Legendary continuation</h2>
-      <p>
-        No ancestor of Helen in this file is the biblical Adam or Eve. People named Adam, Eve, Seth, Noah, or Japheth here are medieval, with dates after about 700.
-      </p>
-      <p>
-        The line above ends with Šagarakti-Šuriaš, a Kassite king of Babylon. Babylonian King List A names his father as Kudur-Enlil and his son as Kaštiliašu IV, and the list stays inside that dynasty. Kudur-Enlil is not in this file. Geoffrey of Monmouth, the Irish Lebor Gabála, and Snorri’s Prologue trace other royal legends, to Troy or toward Japheth, and give no pedigree from this king to Adam.
-      </p>
-      <p className="note">
-        In the file, Hesychias of Vienne, born 419, is linked as the child of Ashur-rabi II, born 1045 BC. The king lists do not record that join.
-      </p>
-      <ul className="sources">
-        <li><a href="https://en.wikipedia.org/wiki/Shagarakti-Shuriash" target="_blank" rel="noreferrer">Šagarakti-Šuriaš</a>, citing Babylonian King List A (British Museum BM 33332)</li>
-        <li><a href="https://en.wikipedia.org/wiki/Geoffrey_of_Monmouth" target="_blank" rel="noreferrer">Geoffrey of Monmouth</a></li>
-        <li><a href="https://en.wikipedia.org/wiki/Lebor_Gab%C3%A1la_%C3%89renn" target="_blank" rel="noreferrer">Lebor Gabála Érenn</a></li>
-        <li><a href="https://en.wikipedia.org/wiki/Prose_Edda" target="_blank" rel="noreferrer">Snorri, Prologue to the Prose Edda</a></li>
-      </ul>
-    </section>
-  );
-}
-
 export default function Line() {
   const { data, error } = useLoad<{ criterion: string; year: number | null; generations: number; people: Card[] }>("/data/line.json");
   return (
@@ -82,7 +58,6 @@ export default function Line() {
           </article>
         ))}
       </div>
-      {data && <Legendary />}
     </main>
   );
 }
