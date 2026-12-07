@@ -3,6 +3,13 @@ import { countryColor } from "../lib";
 
 type Place = { n: string; c: string; b: number; lat: number; lng: number };
 
+function placeLabel(place: Place) {
+  if (place.n.trim().toLowerCase() === place.c.trim().toLowerCase()) {
+    return `${place.n} (no region noted)`;
+  }
+  return place.n;
+}
+
 export default function Homelands() {
   const { data, error } = useLoad<{ places: Place[]; countries: [string, number][] }>("/data/homelands.json");
   const max = Math.max(1, ...(data?.places || []).map((p) => p.b));
@@ -27,7 +34,7 @@ export default function Homelands() {
               <li key={place.n} className="card" style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 12 }}>
                 <strong style={{ fontFamily: "var(--serif)", fontSize: "1.4rem" }}>{index + 1}</strong>
                 <div>
-                  <h2 style={{ margin: 0 }}>{place.n}</h2>
+                  <h2 style={{ margin: 0 }}>{placeLabel(place)}</h2>
                   <div className="bar-track" style={{ margin: "8px 0" }}>
                     <span style={{ width: `${(100 * place.b) / max}%`, background: countryColor(place.c) }} />
                   </div>
