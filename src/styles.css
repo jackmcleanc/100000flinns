@@ -198,6 +198,13 @@ th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
   background: var(--gold-soft); font-family: var(--serif); font-weight: 600;
 }
 .story.living { background: #f7f1e6; }
+.legend-continue {
+  margin-top: 28px; padding: 16px 16px 8px;
+  border-top: 2px dashed var(--gold-soft);
+  background: #f3efe6;
+}
+.legend-continue .sources { padding-left: 1.1rem; color: var(--ink-soft); font-size: 0.92rem; }
+.legend-continue .sources a { color: #7c2f2a; }
 
 .timeline { display: flex; flex-direction: column; gap: 0; }
 .event { border-left: 3px solid var(--burgundy); margin-left: 8px; }
