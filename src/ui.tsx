@@ -79,6 +79,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 let wikiPromise: Promise<Record<string, { u: string; s: string }>> | null = null;
+const liveSummaryCache = new Map<string, string>();
 export type WikiRow = { u: string; s: string };
 
 export function useWiki(id: number): WikiRow | null {
@@ -98,8 +99,27 @@ export function useWiki(id: number): WikiRow | null {
   return row;
 }
 
+async function fetchWikiSummary(url: string): Promise<string> {
+  if (liveSummaryCache.has(url)) return liveSummaryCache.get(url)!;
+  const slug = url.split("/wiki/")[1]?.split("#")[0];
+  if (!slug) return "";
+  try {
+    const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+    if (!res.ok) return "";
+    const json = (await res.json()) as { extract?: string };
+    const text = (json.extract || "").trim();
+    const short = text.length > 260 ? `${text.slice(0, 257).trim()}…` : text;
+    if (short) liveSummaryCache.set(url, short);
+    return short;
+  } catch {
+    return "";
+  }
+}
+
 export function PersonName({ id, name }: { id: number; name: string }) {
   const row = useWiki(id);
+  const [fetched, setFetched] = useState<string>("");
+
   if (!row) {
     return (
       <span className="pname">
@@ -107,9 +127,18 @@ export function PersonName({ id, name }: { id: number; name: string }) {
       </span>
     );
   }
-  const summary = row.s ? row.s.trim() : "";
+
+  const summary = (row.s && row.s.trim()) || fetched || liveSummaryCache.get(row.u) || "";
+
+  const ensureSummary = () => {
+    if (summary || !row.u) return;
+    void fetchWikiSummary(row.u).then((text) => {
+      if (text) setFetched(text);
+    });
+  };
+
   return (
-    <span className={summary ? "pname has-wiki" : "pname"}>
+    <span className="pname has-wiki" onMouseEnter={ensureSummary} onFocus={ensureSummary}>
       <a
         className="wiki-name"
         href={row.u}
@@ -119,12 +148,10 @@ export function PersonName({ id, name }: { id: number; name: string }) {
       >
         {name}
       </a>
-      {summary && (
-        <span className="wiki-tip" role="tooltip">
-          <strong>{name}</strong>
-          <span>{summary}</span>
-        </span>
-      )}
+      <span className="wiki-tip" role="tooltip">
+        <strong>{name}</strong>
+        <span>{summary || "Loading Wikipedia summary…"}</span>
+      </span>
     </span>
   );
 }
