@@ -241,6 +241,11 @@ def parse_date(s: str):
     return {"y": year, "m": month, "d": day, "approx": approx}
 
 
+def has_explicit_month(dt) -> bool:
+    """A month counts only when the record names one. A bare year is not 1 January."""
+    return bool(dt and dt.get("m") and not dt.get("approx"))
+
+
 def plausible_year(year: int, bc: bool) -> bool:
     if bc or year < 0:
         return -4000 <= year <= -1
@@ -1977,8 +1982,8 @@ def main():
             exact = completed_age(p)
             if exact is not None and exact >= 70:
                 oldest.append((exact, p.by, p.death["m"], p.death["d"], p.i))
-        if p.bm and p.birth and not p.birth["approx"]:
-            month_counts[p.bm - 1] += 1
+        if has_explicit_month(p.birth):
+            month_counts[p.birth["m"] - 1] += 1
         if p.by is not None and not junk_person_name(p.display):
             earliest.append((p.by, p.i))
 
@@ -2582,7 +2587,7 @@ def main():
         if p.living or pid_blocked(p):
             continue
         dt = p.birth
-        if not dt or not dt["m"] or not dt["d"] or dt["approx"]:
+        if not has_explicit_month(dt) or not dt.get("d"):
             continue
         score = 0
         if p.i in rel["helen_gen"]:
@@ -2596,7 +2601,7 @@ def main():
             "p": getattr(p, "_bcountry", "") or "",
         }, score)
     for fam in families:
-        if not fam.marr or not fam.marr["m"] or not fam.marr["d"] or fam.marr["approx"]:
+        if not has_explicit_month(fam.marr) or not fam.marr.get("d"):
             continue
         if fam.h is None or fam.w is None:
             continue

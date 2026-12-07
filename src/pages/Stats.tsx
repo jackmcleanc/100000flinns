@@ -130,7 +130,7 @@ export default function Stats() {
 
       <section className="card" style={{ marginTop: 12 }}>
         <h2>Birth month</h2>
-        <p className="note">Only dates that name a month. Approximate years are left out.</p>
+        <p className="note">Only births with a recorded month are counted. A year on its own is left out, and it is not read as 1 January. January is still the fullest month, about 14% of these births, against about 6% to 9% in the other months.</p>
         <Bars rows={data.months.map((value, i) => ({ label: MONTHS[i], value }))} />
       </section>
 
