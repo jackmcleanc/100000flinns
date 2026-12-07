@@ -81,7 +81,7 @@ export default function Stats() {
 
       <section className="card" style={{ marginTop: 16 }}>
         <h2>Lifespan by century of birth</h2>
-        <p className="note">Median age at death for everyone with both a birth year and a death year, and for direct ancestors where that group has at least 15 people. The 1900s bar is only people born that century who already have a death date. Anyone still living is left out. In this file those deaths are mostly people born before 1930, so the bar is a small, old sample, not a young one.</p>
+        <p className="note">Median age at death for everyone with both a birth year and a death year. The 1900s bar is only people born that century who already have a death date. Anyone still living is left out. In this file those deaths are mostly people born before 1930, so the bar is a small, old sample, not a young one.</p>
         <LifespanChart rows={life} />
         <p className="note">
           These ages sit well above the life expectancy often quoted for the past, about 30 to 40. Infant and child deaths were rarely written down. A direct ancestor had to live long enough to have a child. The file leans toward nobility and gentry, who have fuller records and often better food. Only people with both a birth year and a death year are counted. Ages under 1 or over 110 are left out, not rounded to a limit. Before 1500 about 2% of these recorded deaths are under 20, and almost none of the direct ancestors are. In the 1600s and 1700s that share rises to about 14–16%.
@@ -209,13 +209,6 @@ function LifespanChart({ rows }: { rows: { c: number; n: number; median: number;
   const x = (i: number) => left + (i * (w - left - 8)) / Math.max(1, rows.length - 1);
   const y = (v: number) => top + (1 - v / maxY) * (h - bottom - top);
   const line = rows.map((row, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(row.median)}`).join(" ");
-  const anc = rows.map((row, i) => row.ancMedian == null ? null : `${x(i)},${y(row.ancMedian)}`);
-  let ancPath = "";
-  anc.forEach((point, i) => {
-    if (!point) return;
-    const prev = i > 0 && anc[i - 1];
-    ancPath += `${prev ? "L" : "M"} ${point} `;
-  });
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Median lifespan by century">
       {[0, 25, 50, 75, 100].map((tick) => (
@@ -225,16 +218,13 @@ function LifespanChart({ rows }: { rows: { c: number; n: number; median: number;
         </g>
       ))}
       <path d={line} fill="none" stroke="#7c2f2a" strokeWidth="2.5" />
-      <path d={ancPath} fill="none" stroke="#2f4a3c" strokeWidth="2" />
       {rows.map((row, i) => (
         <g key={row.c}>
           <circle cx={x(i)} cy={y(row.median)} r="3.5" fill="#7c2f2a" />
-          {row.ancMedian != null && <circle cx={x(i)} cy={y(row.ancMedian)} r="3" fill="#2f4a3c" />}
           <text x={x(i)} y={h - 46} textAnchor="end" fontSize="11" fill="#241910" transform={`rotate(-45 ${x(i)} ${h - 46})`}>{centuryLabel(row.c)}</text>
         </g>
       ))}
       <text x={left} y={h - 6} fontSize="11" fill="#7c2f2a">Everyone</text>
-      <text x={left + 78} y={h - 6} fontSize="11" fill="#2f4a3c">Direct ancestors</text>
     </svg>
   );
 }
