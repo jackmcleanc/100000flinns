@@ -1939,6 +1939,7 @@ def main():
     surn_country = defaultdict(Counter)
     surn_samples = defaultdict(list)
     lifespan_by_c = defaultdict(list)
+    anc_life = defaultdict(list)
     month_counts = [0] * 12
     marr_ages_m = []
     marr_ages_f = []
@@ -1969,7 +1970,10 @@ def main():
         if p.by is not None and p.dy is not None:
             age = p.dy - p.by
             if 1 <= age <= 110:
-                lifespan_by_c[century_start(p.by)].append(age)
+                cstart = century_start(p.by)
+                lifespan_by_c[cstart].append(age)
+                if p.i in rel["helen_gen"] and p.i != helen_i:
+                    anc_life[cstart].append(age)
             exact = completed_age(p)
             if exact is not None and exact >= 70:
                 oldest.append((exact, p.by, p.death["m"], p.death["d"], p.i))
@@ -2009,14 +2013,25 @@ def main():
         i = int(round((len(ys) - 1) * q))
         return ys[i]
 
+    def mean_age(xs):
+        return round(sum(xs) / len(xs), 1)
+
+    def under20(xs):
+        return round(100.0 * sum(1 for age in xs if age < 20) / len(xs), 1)
+
     life_rows = []
     for c in sorted(lifespan_by_c):
         xs = lifespan_by_c[c]
-        if len(xs) < 15:
+        if len(xs) < 15 and c != 1900:
             continue
+        ys = anc_life.get(c) or []
         life_rows.append({
-            "c": c, "n": len(xs), "median": median(xs),
+            "c": c, "n": len(xs), "median": median(xs), "mean": mean_age(xs),
             "p25": pct(xs, 0.25), "p75": pct(xs, 0.75),
+            "under20": under20(xs),
+            "ancN": len(ys),
+            "ancMedian": median(ys) if len(ys) >= 15 else None,
+            "ancUnder20": under20(ys) if ys else None,
         })
 
     names_by_century = {}
