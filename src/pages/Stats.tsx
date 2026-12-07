@@ -81,9 +81,8 @@ export default function Stats() {
       <p className="deck">
         From {data.yearMin != null ? yearLabel(data.yearMin) : "the earliest dated record"} to {yearLabel(data.yearMax)}.
       </p>
-      <section className="grid-3">
+      <section className="grid-2">
         <div className="stat"><b>{data.totals.people.toLocaleString("en-GB")}</b><span>people in the file</span></div>
-        <div className="stat"><b>{data.totals.families.toLocaleString("en-GB")}</b><span>families</span></div>
         <div className="stat"><b>{data.totals.marriages.toLocaleString("en-GB")}</b><span>dated marriages</span></div>
       </section>
 
