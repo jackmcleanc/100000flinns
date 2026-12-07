@@ -1,4 +1,4 @@
-import { A, Kicker, Loading, useLoad } from "../ui";
+import { Kicker, Loading, PersonName, useLoad } from "../ui";
 
 type Shown = { i: number; n: string; gen: number; age: number | null; bornDuring: boolean; r: string };
 type Event = {
@@ -27,10 +27,10 @@ export default function HistoryPage() {
             <p className="meta">{event.alive ? `${event.alive} direct ancestors overlap these years.` : "No dated direct ancestor overlaps these years."}</p>
             <div className="chips">
               {event.shown.map((person) => (
-                <A key={person.i} className="ancestor-chip" to={`/person/${person.i}`}>
-                  {person.n}
+                <span key={person.i} className="ancestor-chip">
+                  <PersonName id={person.i} name={person.n} />
                   {person.bornDuring ? " · born during it" : person.age != null ? ` · age ${person.age}` : ""}
-                </A>
+                </span>
               ))}
             </div>
           </article>

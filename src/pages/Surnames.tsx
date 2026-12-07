@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { A, Kicker, Loading, useLoad } from "../ui";
+import { Kicker, Loading, PersonName, useLoad } from "../ui";
 import { centuryLabel, countryColor, yearLabel } from "../lib";
 import origins from "../surname-origins.json";
 
@@ -135,9 +135,9 @@ export default function Surnames() {
                   </ul>
                   <div className="chips">
                     {detail.samples.map((sample) => (
-                      <A key={sample[0]} className="ancestor-chip" to={`/person/${sample[0]}`} style={{ background: countryColor(detail.country), color: "#fffaf3" }}>
-                        {sample[1]}{sample[2] ? `, ${yearLabel(sample[2])}` : ""}
-                      </A>
+                      <span key={sample[0]} className="ancestor-chip" style={{ background: countryColor(detail.country), color: "#fffaf3" }}>
+                        <PersonName id={sample[0]} name={sample[1]} />{sample[2] ? `, ${yearLabel(sample[2])}` : ""}
+                      </span>
                     ))}
                   </div>
                 </>

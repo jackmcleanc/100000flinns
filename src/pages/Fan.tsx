@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { A, Kicker, Loading, useLoad } from "../ui";
+import { A, Kicker, Loading, PersonName, useLoad, WikiNote } from "../ui";
 import { countryColor, span, yearLabel } from "../lib";
 
 type Node = { i: number; n: string; s: string; lv?: number; b?: number; d?: number; c?: string };
@@ -78,7 +78,8 @@ export default function Fan() {
               {pickedNode ? (
                 <>
                   <Kicker>{picked === "1" ? "Centre" : pickedNode.lv ? "Living" : pickedNode.c || "Country unknown"}</Kicker>
-                  <h2>{pickedNode.n}</h2>
+                  <h2><PersonName id={pickedNode.i} name={pickedNode.n} /></h2>
+                  <WikiNote id={pickedNode.i} />
                   {!pickedNode.lv && <p className="meta">{span(pickedNode.b, pickedNode.d) || "Dates unknown"}</p>}
                   <A className="btn" to={`/person/${pickedNode.i}`}>Open their page</A>
                 </>

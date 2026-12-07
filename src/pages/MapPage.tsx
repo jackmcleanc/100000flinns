@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { A, Kicker, Loading, WikiNote } from "../ui";
+import { A, Kicker, Loading, PersonName, WikiNote } from "../ui";
 import { cap, centuryLabel, centuryTag, load, span, yearLabel } from "../lib";
 
 type Place = [string, number, number, string];
@@ -221,7 +221,7 @@ function PersonNote({ person, place }: { person: MapPerson; place: string }) {
   return (
     <div>
       <p className="kicker">{title || "A relative"}</p>
-      <p className="who">{name}</p>
+      <p className="who"><PersonName id={id} name={name} /></p>
       {life && <p className="meta">{life}</p>}
       <p>{event}{place ? `, ${place}` : ""}.</p>
       {rel && <p><strong>{cap(rel)}</strong></p>}
@@ -284,10 +284,12 @@ function PersonNote({ person, place }: { person: MapPerson; place: string }) {
               <ul className="map-people">
                 {sheet.people.map((person, i) => (
                   <li key={`${person[0]}-${person[2]}-${i}`}>
-                    <button type="button" onClick={() => setSheet({ ...sheet, focus: i })}>
-                      <strong>{person[1]}</strong>
-                      <span>{KIND[person[2]] || "Recorded"}{person[3] != null ? ` ${yearLabel(person[3])}` : ""}{person[6] ? ` · ${person[6]}` : ""}</span>
-                    </button>
+                    <div className="map-person">
+                      <strong><PersonName id={person[0]} name={person[1]} /></strong>
+                      <button type="button" onClick={() => setSheet({ ...sheet, focus: i })}>
+                        <span>{KIND[person[2]] || "Recorded"}{person[3] != null ? ` ${yearLabel(person[3])}` : ""}{person[6] ? ` · ${person[6]}` : ""}</span>
+                      </button>
+                    </div>
                   </li>
                 ))}
                 {sheet.people.length === 0 && <li className="note">No named people for this view.</li>}

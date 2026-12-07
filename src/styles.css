@@ -121,6 +121,9 @@ h3 { font-size: 1.2rem; margin: 0 0 6px; }
 .today { border-left: 4px solid var(--gold); }
 .today li { margin: 8px 0; }
 .meta { color: var(--ink-soft); font-size: 0.92rem; }
+.pname { display: inline; }
+a.wiki-ext { margin-left: 0.35em; font-size: 0.72em; font-weight: 650; color: #7c2f2a; white-space: nowrap; }
+.mini.center a.wiki-ext { color: #e7d3ae; }
 
 .search {
   width: 100%; border: 1px solid var(--line); background: var(--paper);

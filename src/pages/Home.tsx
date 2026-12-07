@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { A, Kicker, Loading, useLoad } from "../ui";
+import { A, Kicker, Loading, PersonName, useLoad } from "../ui";
 import {
   cap,
   formatCount,
@@ -80,7 +80,7 @@ export default function Home() {
           <ul>
             {events.map((event, index) => (
               <li key={`${event.i}-${event.k}-${index}`}>
-                <A to={`/person/${event.i}`}>{event.n}</A>
+                <PersonName id={event.i} name={event.n} />
                 {" "}
                 <span className="meta">
                   {event.k === "born" ? "born" : "married"}
@@ -96,7 +96,7 @@ export default function Home() {
       {daily && (
         <section className="card" style={{ marginTop: 12 }}>
           <Kicker>Famous person of the day</Kicker>
-          <h2><A to={`/person/${daily.id}`}>{daily.name}</A></h2>
+          <h2><PersonName id={daily.id} name={daily.name} /></h2>
           {daily.rel && daily.rel !== "self" && <p><strong>{cap(daily.rel)}</strong></p>}
           <p className="note">{daily.summary} <a href={daily.url} target="_blank" rel="noreferrer">Read more on Wikipedia</a></p>
         </section>

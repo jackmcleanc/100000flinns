@@ -79,12 +79,13 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 let wikiPromise: Promise<Record<string, { u: string; s: string }>> | null = null;
+type WikiRow = { u: string; s: string };
 
-export function WikiNote({ id }: { id: number }) {
-  const [row, setRow] = useState<{ u: string; s: string } | null>(null);
+function useWiki(id: number): WikiRow | null {
+  const [row, setRow] = useState<WikiRow | null>(null);
   useEffect(() => {
     if (!wikiPromise) {
-      wikiPromise = load<Record<string, { u: string; s: string }>>("/data/wiki.json").catch(() => ({}));
+      wikiPromise = load<Record<string, WikiRow>>("/data/wiki.json").catch(() => ({}));
     }
     let live = true;
     wikiPromise.then((map) => {
@@ -94,7 +95,26 @@ export function WikiNote({ id }: { id: number }) {
       live = false;
     };
   }, [id]);
-  if (!row) return null;
+  return row;
+}
+
+export function PersonName({ id, name }: { id: number; name: string }) {
+  const row = useWiki(id);
+  return (
+    <span className="pname">
+      <A to={`/person/${id}`}>{name}</A>
+      {row && (
+        <a className="wiki-ext" href={row.u} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+          Wikipedia
+        </a>
+      )}
+    </span>
+  );
+}
+
+export function WikiNote({ id }: { id: number }) {
+  const row = useWiki(id);
+  if (!row?.s) return null;
   return (
     <p className="note">
       {row.s}{" "}

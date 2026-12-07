@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Kicker, Loading } from "../ui";
+import { Kicker, Loading, PersonName } from "../ui";
 import { centuryLabel, centuryTag, load } from "../lib";
 
 type Row = [number, number, number, string];
@@ -109,7 +109,7 @@ export default function Lifespans() {
             style={{ width: "100%", marginTop: 8 }}
           />
           {hover && (
-            <p><strong>{hover[3]}</strong> <span className="meta">{hover[0]}–{hover[1]} · age {hover[1] - hover[0]}</span></p>
+            <p><PersonName id={hover[2]} name={hover[3]} /> <span className="meta">{hover[0]}–{hover[1]} · age {hover[1] - hover[0]}</span></p>
           )}
         </>
       )}

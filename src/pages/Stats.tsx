@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { A, Bars, Kicker, Loading, useLoad } from "../ui";
+import { A, Bars, Kicker, Loading, PersonName, useLoad } from "../ui";
 import { cap, centuryLabel, yearLabel } from "../lib";
 import origins from "../surname-origins.json";
 
@@ -145,7 +145,7 @@ export default function Stats() {
             <tbody>
               {data.oldest.map((row) => (
                 <tr key={row.i}>
-                  <td><A to={`/person/${row.i}`}>{row.n}</A><div className="meta">{row.p}</div></td>
+                  <td><PersonName id={row.i} name={row.n} /><div className="meta">{row.p}</div></td>
                   <td>{row.age}</td>
                   <td>{row.bd && row.dd ? `${row.bd} – ${row.dd}` : `${row.b}–${row.d}`}</td>
                   <td>{cap(row.r)}</td>
@@ -161,7 +161,7 @@ export default function Stats() {
         <ul>
           {data.earliest.map((row) => (
             <li key={row.i}>
-              <A to={`/person/${row.i}`}>{row.n}</A> — {yearLabel(row.y)}{row.p ? `, ${row.p}` : ""}. {cap(row.r)}.
+              <PersonName id={row.i} name={row.n} /> — {yearLabel(row.y)}{row.p ? `, ${row.p}` : ""}. {cap(row.r)}.
             </li>
           ))}
         </ul>
@@ -253,13 +253,13 @@ function Facts({ facts }: { facts: NonNullable<Stats["facts"]> }) {
       <section className="card" style={{ marginTop: 12 }}>
         <h2>From the records</h2>
         <ul className="facts">
-          {facts.longestAncestor && <li>Longest-lived direct ancestor with exact dates: <A to={`/person/${facts.longestAncestor.i}`}>{facts.longestAncestor.n}</A>, {facts.longestAncestor.age} ({facts.longestAncestor.bd} – {facts.longestAncestor.dd}). {cap(facts.longestAncestor.r)}.</li>}
+          {facts.longestAncestor && <li>Longest-lived direct ancestor with exact dates: <PersonName id={facts.longestAncestor.i} name={facts.longestAncestor.n} />, {facts.longestAncestor.age} ({facts.longestAncestor.bd} – {facts.longestAncestor.dd}). {cap(facts.longestAncestor.r)}.</li>}
           <li>Largest recorded family: {facts.biggestFamily.kids} children{facts.biggestFamily.father || facts.biggestFamily.mother ? `, ${[facts.biggestFamily.father, facts.biggestFamily.mother].filter(Boolean).join(" and ")}` : ""}.</li>
-          {facts.youngestParent && <li>Youngest parent in the dated records: <A to={`/person/${facts.youngestParent.i}`}>{facts.youngestParent.n}</A>, about {facts.youngestParent.age} at the birth of {facts.youngestParent.child}.</li>}
+          {facts.youngestParent && <li>Youngest parent in the dated records: <PersonName id={facts.youngestParent.i} name={facts.youngestParent.n} />, about {facts.youngestParent.age} at the birth of <PersonName id={facts.youngestParent.ci} name={facts.youngestParent.child} />.</li>}
           <li>Most common birth month, where a month is recorded: {facts.commonMonth.name} ({facts.commonMonth.n.toLocaleString("en-GB")}).</li>
           {facts.namesByEra.map((era) => <li key={era.c}>Most common given name in the {centuryLabel(era.c)}: {era.name} ({era.n.toLocaleString("en-GB")}).</li>)}
-          {facts.furthest && <li>Furthest plotted journey from birthplace to death place: <A to={`/person/${facts.furthest.i}`}>{facts.furthest.n}</A>, about {facts.furthest.km.toLocaleString("en-GB")} km, {facts.furthest.from} to {facts.furthest.to}.</li>}
-          {facts.mostMarried && <li>Most marriages recorded: <A to={`/person/${facts.mostMarried.i}`}>{facts.mostMarried.n}</A>, {facts.mostMarried.nSpouses} spouses.</li>}
+          {facts.furthest && <li>Furthest plotted journey from birthplace to death place: <PersonName id={facts.furthest.i} name={facts.furthest.n} />, about {facts.furthest.km.toLocaleString("en-GB")} km, {facts.furthest.from} to {facts.furthest.to}.</li>}
+          {facts.mostMarried && <li>Most marriages recorded: <PersonName id={facts.mostMarried.i} name={facts.mostMarried.n} />, {facts.mostMarried.nSpouses} spouses.</li>}
         </ul>
       </section>
     </>

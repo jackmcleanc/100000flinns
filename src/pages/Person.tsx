@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { A, Kicker, Loading, WikiNote } from "../ui";
+import { A, Kicker, Loading, PersonName, WikiNote } from "../ui";
 import {
   EDGE,
   cap,
@@ -16,10 +16,10 @@ import {
 
 function Mini({ stub, center }: { stub: Stub; center?: boolean }) {
   return (
-    <A className={center ? "mini center" : "mini"} to={`/person/${stub[0]}`}>
-      <b>{stub[1]}</b>
+    <div className={center ? "mini center" : "mini"}>
+      <b><PersonName id={stub[0]} name={stub[1]} /></b>
       <span>{stubYears(stub) || (center ? "" : "Open")}</span>
-    </A>
+    </div>
   );
 }
 
@@ -94,7 +94,7 @@ export default function Person({ id }: { id: number }) {
   return (
     <main className="page">
       <Kicker>{person.home ? "Home person" : person.t || "Relative"}</Kicker>
-      <h1>{person.n}</h1>
+      <h1><PersonName id={person.i} name={person.n} /></h1>
       {!living && (
         <p className="meta">
           {person.b != null && person.d == null
@@ -127,10 +127,10 @@ export default function Person({ id }: { id: number }) {
             <div key={index} style={{ width: "100%" }}>
               {fam[0] != null && (
                 <div className="tree-parents">
-                  <A className="mini" to={`/person/${fam[0]}`}>
-                    <b>{fam[1] || "Spouse"}</b>
+                  <div className="mini">
+                    <b><PersonName id={fam[0]} name={fam[1] || "Spouse"} /></b>
                     <span>{fam[2] ? `Married ${yearLabel(fam[2])}` : "Spouse"}{fam[3] ? ` · ${fam[3]}` : ""}</span>
-                  </A>
+                  </div>
                 </div>
               )}
               <div className="tree-kids">
@@ -157,7 +157,7 @@ export default function Person({ id }: { id: number }) {
               step ? (
                 <li key={`${step.id}-${index}`}>
                   {step.edge && <div className="meta">→ {step.edge}</div>}
-                  <A className="who" to={`/person/${step.id}`}>{step.name}</A>
+                  <PersonName id={step.id} name={step.name} />
                 </li>
               ) : (
                 <li key={`gap-${index}`} className="meta">… {steps.length - 8} more steps …</li>

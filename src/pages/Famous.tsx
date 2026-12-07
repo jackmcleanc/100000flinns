@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { A, Kicker, Loading, useLoad, WikiNote } from "../ui";
+import { A, Kicker, Loading, PersonName, useLoad, WikiNote } from "../ui";
 import { cap, centuryStart, centuryTag, load, yearLabel } from "../lib";
 
 type FamousRow = {
@@ -121,7 +121,7 @@ export default function Famous() {
           <div className="stack">
             {peopleHits.map((row) => (
               <article key={row[0]} className="result">
-                <A to={`/person/${row[0]}`}><strong>{row[1]}</strong></A>
+                <strong><PersonName id={row[0]} name={row[1]} /></strong>
                 <div className="meta">{row[2] ? yearLabel(row[2]) : ""}{row[4] ? ` · ${row[4]}` : row[3] ? ` · ${row[3]}` : ""}</div>
                 <WikiNote id={row[0]} />
               </article>
@@ -137,7 +137,7 @@ export default function Famous() {
                     <div className="meta">{place.b.toLocaleString("en-GB")} births</div>
                     <div className="chips">
                       {place.s.map((sample) => (
-                        <A key={sample[0]} className="ancestor-chip" to={`/person/${sample[0]}`}>{sample[1]}{sample[2] ? `, ${yearLabel(sample[2])}` : ""}</A>
+                        <span key={sample[0]} className="ancestor-chip"><PersonName id={sample[0]} name={sample[1]} />{sample[2] ? `, ${yearLabel(sample[2])}` : ""}</span>
                       ))}
                     </div>
                   </article>
@@ -161,7 +161,7 @@ export default function Famous() {
         {filtered.slice(0, shown).map((row) => (
           <article key={row.i} className="famous-card">
             <Kicker>{row.k ? "Name and dates match a known figure" : row.tier}</Kicker>
-            <h2><A to={`/person/${row.i}`}>{row.n}</A></h2>
+            <h2><PersonName id={row.i} name={row.n} /></h2>
             <p className="meta">
               {row.y ? yearLabel(row.y) : "Year unknown"}
               {row.d ? `–${yearLabel(row.d)}` : ""}

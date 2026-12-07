@@ -1,4 +1,4 @@
-import { A, Kicker, Loading, useLoad } from "../ui";
+import { Kicker, Loading, PersonName, useLoad } from "../ui";
 import { cap, span } from "../lib";
 
 type Card = {
@@ -51,7 +51,7 @@ export default function Line() {
             <div className="gen-no">{card.gen}</div>
             <div>
               <Kicker>{card.gen === 0 ? "Helen" : cap(card.r)}</Kicker>
-              <h2><A to={`/person/${card.i}`}>{card.n}</A></h2>
+              <h2><PersonName id={card.i} name={card.n} /></h2>
               {!card.lv && <p className="meta">{span(card.b, card.d)}{card.c ? ` · ${card.c}` : ""}</p>}
               <p>{sentence(card)}</p>
             </div>
