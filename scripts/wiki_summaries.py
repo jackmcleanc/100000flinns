@@ -3,8 +3,9 @@
 
 The Wikidata side is gazetteer/wikidata-enwiki.json: every P2889 value that
 has an English Wikipedia article, with its sitelink count. Matching is exact
-on the FamilySearch id. Living people are skipped. Only the top 20% by
-sitelink count are kept. Summaries are cached so a later run does not refetch.
+on the FamilySearch id. Living people are skipped. Every remaining match is
+kept. Extracts are fetched in batches of 20 and cached so a later run does
+not refetch.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ import re
 import time
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,18 +56,47 @@ def two_sentences(text: str) -> str:
     return out
 
 
-def fetch_summary(title: str) -> str:
-    url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title, safe="")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    if data.get("type") == "disambiguation":
-        return ""
-    return two_sentences(data.get("extract") or "")
-
-
 def title_of(article: str) -> str:
-    return urllib.parse.unquote(article.rsplit("/wiki/", 1)[-1])
+    return urllib.parse.unquote(article.rsplit("/wiki/", 1)[-1]).replace("_", " ")
+
+
+def fetch_extracts(titles: list[str]) -> dict[str, str]:
+    """One extracts query, at most 20 titles. Returns the requested title -> text."""
+    params = urllib.parse.urlencode({
+        "action": "query",
+        "prop": "extracts",
+        "exintro": "1",
+        "explaintext": "1",
+        "exsentences": "2",
+        "redirects": "1",
+        "format": "json",
+        "formatversion": "2",
+        "titles": "|".join(titles),
+    })
+    req = urllib.request.Request(
+        "https://en.wikipedia.org/w/api.php?" + params,
+        headers={"User-Agent": UA, "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    query = data.get("query") or {}
+    normalized = {row["from"]: row["to"] for row in query.get("normalized") or []}
+    redirects = {row["from"]: row["to"] for row in query.get("redirects") or []}
+    by_title = {}
+    for page in query.get("pages") or []:
+        if page.get("missing") or page.get("invalid"):
+            continue
+        by_title[page.get("title") or ""] = two_sentences(page.get("extract") or "")
+
+    def resolve(title: str) -> str:
+        key = title
+        seen = set()
+        while key not in seen and (key in normalized or key in redirects):
+            seen.add(key)
+            key = normalized.get(key, redirects.get(key, key))
+        return by_title.get(key, "")
+
+    return {title: resolve(title) for title in titles}
 
 
 def main() -> None:
@@ -85,45 +114,53 @@ def main() -> None:
         if pid not in best or links > best[pid][0]:
             best[pid] = (links, article)
     ranked = sorted(best.items(), key=lambda item: (-item[1][0], item[0]))
-    keep_n = (len(ranked) * 20 + 99) // 100 if ranked else 0
-    chosen = ranked[:keep_n]
-    print(f"matched {len(ranked)} in this tree; keeping top {keep_n}", flush=True)
+    chosen = ranked
+    print(f"matched {len(ranked)} living-excluded people; keeping all", flush=True)
 
     cache = {}
     if CACHE.exists():
         cache = json.loads(CACHE.read_text(encoding="utf-8"))
-    todo = [(pid, links, article) for pid, (links, article) in chosen if str(pid) not in cache]
-    print(f"summaries to fetch {len(todo)}; cached {keep_n - len(todo)}", flush=True)
+    have = {
+        pid for pid, (links, article) in chosen
+        if cache.get(str(pid), {}).get("u") == article and "s" in cache.get(str(pid), {})
+    }
+    todo = [(pid, links, article) for pid, (links, article) in chosen if pid not in have]
+    print(f"summaries to fetch {len(todo)}; cached {len(have)}", flush=True)
 
-    def one(row):
-        pid, links, article = row
-        try:
-            text = fetch_summary(title_of(article))
-        except Exception as exc:  # noqa: BLE001
-            return pid, links, article, "", str(exc)
-        return pid, links, article, text, ""
-
+    by_title: dict[str, list[tuple[int, int, str]]] = {}
+    for pid, links, article in todo:
+        by_title.setdefault(title_of(article), []).append((pid, links, article))
+    titles = list(by_title)
     done = 0
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        futures = [pool.submit(one, row) for row in todo]
-        for fut in as_completed(futures):
-            pid, links, article, text, err = fut.result()
-            cache[str(pid)] = {"u": article, "s": text, "links": links}
-            done += 1
-            if err:
-                print(f"fail {pid} {err}", flush=True)
-            if done % 50 == 0:
-                CACHE.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-                print(f"fetched {done}/{len(todo)}", flush=True)
-            time.sleep(0.02)
-    # Drop anyone who fell out of the top 20% on a later run.
+    for start in range(0, len(titles), 20):
+        batch = titles[start:start + 20]
+        try:
+            extracts = fetch_extracts(batch)
+            err = ""
+        except Exception as exc:  # noqa: BLE001
+            extracts = {}
+            err = str(exc)
+            print(f"batch fail {start}: {err}", flush=True)
+        for title in batch:
+            text = extracts.get(title, "")
+            for pid, links, article in by_title[title]:
+                if err and not text:
+                    continue
+                cache[str(pid)] = {"u": article, "s": text, "links": links}
+                done += 1
+        if (start // 20) % 5 == 0:
+            CACHE.parent.mkdir(parents=True, exist_ok=True)
+            CACHE.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            print(f"fetched {done}/{len(todo)}", flush=True)
+        time.sleep(0.2)
     kept_ids = {str(pid) for pid, _ in chosen}
-    cache = {pid: row for pid, row in cache.items() if pid in kept_ids and row.get("s")}
+    cache = {pid: row for pid, row in cache.items() if pid in kept_ids and row.get("u")}
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    public = {pid: {"u": row["u"], "s": row["s"]} for pid, row in cache.items()}
+    public = {pid: {"u": row["u"], "s": row.get("s") or ""} for pid, row in cache.items() if row.get("u")}
+    PUBLIC.parent.mkdir(parents=True, exist_ok=True)
     PUBLIC.write_text(json.dumps(public, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"wrote {len(public)} summaries", flush=True)
+    print(f"wrote {len(public)} wikipedia links, {sum(1 for row in public.values() if row.get('s'))} with summaries", flush=True)
     examples = sorted(cache.values(), key=lambda row: -row["links"])[:8]
     for row in examples:
         print(row["links"], row["u"], row["s"][:140], flush=True)

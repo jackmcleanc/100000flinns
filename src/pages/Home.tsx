@@ -39,8 +39,13 @@ export default function Home() {
 
   useEffect(() => {
     let live = true;
-    load<Record<string, { u: string; s: string }>>("/data/wiki.json").then(async (wiki) => {
-      const ids = Object.keys(wiki).map(Number).filter((id) => Number.isFinite(id)).sort((a, b) => a - b);
+    Promise.all([
+      load<Record<string, { u: string; s: string }>>("/data/wiki.json"),
+      load<{ pool?: number[] }>("/data/dup.json").catch(() => ({ pool: [] as number[] })),
+    ]).then(async ([wiki, dup]) => {
+      const ids = (dup.pool && dup.pool.length ? dup.pool : Object.keys(wiki).map(Number))
+        .filter((id) => Number.isFinite(id) && wiki[String(id)])
+        .sort((a, b) => a - b);
       if (!ids.length) return;
       const now = new Date();
       const start = new Date(now.getFullYear(), 0, 0);

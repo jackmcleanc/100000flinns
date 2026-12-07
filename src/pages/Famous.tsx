@@ -28,6 +28,7 @@ const TIERS = [
 
 export default function Famous() {
   const { data, error } = useLoad<FamousRow[]>("/data/famous.json");
+  const { data: dup } = useLoad<{ alias: Record<string, number>; pool: number[] }>("/data/dup.json");
   const [tiers, setTiers] = useState<Set<string>>(new Set(["monarch", "prince"]));
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(40);
@@ -54,12 +55,28 @@ export default function Famous() {
     const query = q.trim();
     if (query.length < 2) return;
     setSearching(true);
+    const collapseHits = (rows: SearchRow[], take: (row: SearchRow) => boolean) => {
+      const alias = dup?.alias || {};
+      const byId = new Map((data || []).map((row) => [row.i, row]));
+      const seen = new Set<number>();
+      const hits: SearchRow[] = [];
+      for (const row of rows) {
+        if (!take(row)) continue;
+        const canon = alias[String(row[0])] || row[0];
+        if (seen.has(canon)) continue;
+        seen.add(canon);
+        const kept = byId.get(canon);
+        hits.push(kept ? [kept.i, kept.n, kept.y || 0, kept.c || "", kept.p || ""] : row);
+        if (hits.length >= 30) break;
+      }
+      return hits;
+    };
     try {
       if (/^-?\d{2,4}$/.test(query)) {
         const year = Number(query);
         const tag = centuryTag(centuryStart(year));
         const rows = await load<SearchRow[]>(`/data/search/y${tag}.json`);
-        setPeopleHits(rows.filter((row) => row[2] === year).slice(0, 30));
+        setPeopleHits(collapseHits(rows, (row) => row[2] === year));
         setPlaceHits([]);
       } else {
         const letter = query[0].toLowerCase();
@@ -68,11 +85,7 @@ export default function Famous() {
           load<PlaceHit[]>("/data/places.json"),
         ]);
         const nq = query.toLowerCase();
-        setPeopleHits(
-          rows
-            .filter((row) => row[1].toLowerCase().includes(nq) || (row[3] || "").toLowerCase().includes(nq) || (row[4] || "").toLowerCase().includes(nq))
-            .slice(0, 30),
-        );
+        setPeopleHits(collapseHits(rows, (row) => row[1].toLowerCase().includes(nq) || (row[3] || "").toLowerCase().includes(nq) || (row[4] || "").toLowerCase().includes(nq)));
         setPlaceHits(places.filter((place) => place.n.toLowerCase().includes(nq) || place.c.toLowerCase().includes(nq)).slice(0, 8));
       }
     } finally {

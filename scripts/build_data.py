@@ -2815,6 +2815,13 @@ def main():
     write_json(OUT / "history.json", history)
     write_json(OUT / "stats.json", stats)
     write_json(OUT / "surnames.json", surnames_json)
+    try:
+        from dedup_famous import collapse
+        famous, dup_payload, dup_report = collapse(famous)
+        write_json(OUT / "dup.json", {"alias": dup_payload["alias"], "pool": dup_payload["pool"]})
+        log(f"Famous duplicates collapsed: {dup_report['groups']} groups, {dup_report['removed']} extra listings")
+    except Exception as exc:  # noqa: BLE001
+        log(f"Famous dedup skipped: {exc}")
     write_json(OUT / "famous.json", famous)
     write_json(OUT / "homelands.json", {"places": home_rows, "countries": country_births.most_common(40)})
     write_json(OUT / "calendar.json", calendar)
