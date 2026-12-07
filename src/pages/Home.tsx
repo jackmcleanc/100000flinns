@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { A, Kicker, Loading, useLoad } from "../ui";
 import {
+  cap,
   formatCount,
   load,
+  loadPerson,
   nearestDay,
   prettyDay,
   todayKey,
@@ -11,11 +13,14 @@ import {
   type Summary,
 } from "../lib";
 
+type Daily = { id: number; name: string; rel: string; summary: string; url: string };
+
 export default function Home() {
   const { data, error } = useLoad<Summary>("/data/summary.json");
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [exact, setExact] = useState(true);
   const [events, setEvents] = useState<CalEvent[] | null>(null);
+  const [daily, setDaily] = useState<Daily | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -27,6 +32,24 @@ export default function Home() {
       setExact(key === today);
       setEvents(key ? cal[key] : []);
     });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    load<Record<string, { u: string; s: string }>>("/data/wiki.json").then(async (wiki) => {
+      const ids = Object.keys(wiki).map(Number).filter((id) => Number.isFinite(id)).sort((a, b) => a - b);
+      if (!ids.length) return;
+      const now = new Date();
+      const start = new Date(now.getFullYear(), 0, 0);
+      const day = Math.floor((now.getTime() - start.getTime()) / 86400000);
+      const id = ids[day % ids.length];
+      const person = await loadPerson(id);
+      if (!live || !person) return;
+      setDaily({ id, name: person.n, rel: person.r, summary: wiki[String(id)].s, url: wiki[String(id)].u });
+    }).catch(() => {});
     return () => {
       live = false;
     };
@@ -70,14 +93,12 @@ export default function Home() {
         )}
       </section>
 
-      {data?.spotlight && (
+      {daily && (
         <section className="card" style={{ marginTop: 12 }}>
-          <Kicker>From the famous shelf</Kicker>
-          <h2><A to={`/person/${data.spotlight.i}`}>{data.spotlight.n}</A></h2>
-          <p>
-            {data.spotlight.y ? <span className="meta">{yearLabel(data.spotlight.y)} · </span> : null}
-            {data.spotlight.r ? data.spotlight.r.charAt(0).toUpperCase() + data.spotlight.r.slice(1) : ""}
-          </p>
+          <Kicker>Famous person of the day</Kicker>
+          <h2><A to={`/person/${daily.id}`}>{daily.name}</A></h2>
+          {daily.rel && daily.rel !== "self" && <p><strong>{cap(daily.rel)}</strong></p>}
+          <p className="note">{daily.summary} <a href={daily.url} target="_blank" rel="noreferrer">Read more on Wikipedia</a></p>
         </section>
       )}
     </main>
