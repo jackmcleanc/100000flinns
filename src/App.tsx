@@ -9,7 +9,6 @@ import Fan from "./pages/Fan";
 import Stats from "./pages/Stats";
 import Surnames from "./pages/Surnames";
 import HistoryPage from "./pages/History";
-import Lifespans from "./pages/Lifespans";
 import Names from "./pages/Names";
 import Homelands from "./pages/Homelands";
 import Line from "./pages/Line";
@@ -29,7 +28,6 @@ const LINKS = [
   ["/names", "First names"],
   ["/homelands", "Homelands"],
   ["/history", "World history"],
-  ["/lifespans", "Lifespans"],
   ["/christianity", "Christianity"],
 ] as const;
 
@@ -37,24 +35,6 @@ function Icon({ d }: { d: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
       <path d={d} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function BrandMark() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
-      <rect x="2" y="2" width="36" height="36" rx="11" fill="#541e1c" stroke="#a67c3d" strokeWidth="1.6" />
-      <path d="M20 31V17" stroke="#e7d3ae" strokeWidth="2.1" strokeLinecap="round" />
-      <path d="M20 22C16.5 21 13.8 18.6 12.6 15.2" fill="none" stroke="#e7d3ae" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M20 22C23.5 21 26.2 18.6 27.4 15.2" fill="none" stroke="#e7d3ae" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M20 17C18.2 14.4 17.8 12.2 18.2 10.4" fill="none" stroke="#e7d3ae" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M20 17C21.8 14.4 22.2 12.2 21.8 10.4" fill="none" stroke="#e7d3ae" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="12.2" cy="14.2" r="2.2" fill="#e7d3ae" />
-      <circle cx="27.8" cy="14.2" r="2.2" fill="#e7d3ae" />
-      <circle cx="17.8" cy="9.8" r="2" fill="#a67c3d" />
-      <circle cx="22.2" cy="9.8" r="2" fill="#a67c3d" />
-      <circle cx="20" cy="31" r="2" fill="#a67c3d" />
     </svg>
   );
 }
@@ -90,7 +70,6 @@ export default function App() {
       "/names": "First names · 100,000 Flinns",
       "/homelands": "Homelands · 100,000 Flinns",
       "/history": "In world history · 100,000 Flinns",
-      "/lifespans": "Lifespans · 100,000 Flinns",
       "/christianity": "Christianity · 100,000 Flinns",
     };
     document.title = titles[path] || (path.startsWith("/person/") ? "A relative · 100,000 Flinns" : "100,000 Flinns");
@@ -108,7 +87,6 @@ export default function App() {
   else if (path === "/names") page = <Names />;
   else if (path === "/homelands") page = <Homelands />;
   else if (path === "/history") page = <HistoryPage />;
-  else if (path === "/lifespans") page = <Lifespans />;
   else if (path === "/christianity" || path === "/lds") page = <Christianity />;
   else if (path.startsWith("/person/")) {
     const id = Number(path.split("/")[2]);
@@ -127,7 +105,6 @@ export default function App() {
       <a className="skip" href="#content">Skip to content</a>
       <header className="topbar">
         <A to="/" className="brand">
-          <BrandMark />
           <strong><span className="brand-num">100,000</span> Flinns</strong>
         </A>
         <nav className="desktop-nav" aria-label="Primary">

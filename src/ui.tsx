@@ -107,8 +107,9 @@ export function PersonName({ id, name }: { id: number; name: string }) {
       </span>
     );
   }
+  const summary = row.s ? row.s.trim() : "";
   return (
-    <span className="pname has-wiki">
+    <span className={summary ? "pname has-wiki" : "pname"}>
       <a
         className="wiki-name"
         href={row.u}
@@ -118,10 +119,10 @@ export function PersonName({ id, name }: { id: number; name: string }) {
       >
         {name}
       </a>
-      {row.s && (
+      {summary && (
         <span className="wiki-tip" role="tooltip">
           <strong>{name}</strong>
-          <span>{row.s}</span>
+          <span>{summary}</span>
         </span>
       )}
     </span>

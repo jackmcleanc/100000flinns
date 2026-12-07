@@ -20,28 +20,46 @@ export default function Fan() {
   const [picked, setPicked] = useState<string>("1");
 
   const pickedNode = data?.nodes[picked];
-  const slices = useMemo(() => {
-    if (!data) return [];
-    const out: { num: number; d: string; node?: Node; a0: number; a1: number; g: number }[] = [];
+  const { slices, outerRings } = useMemo(() => {
+    if (!data) return { slices: [] as { num: number; d: string; node?: Node; g: number }[], outerRings: [] as { g: number; r: number; sw: number }[] };
+    const out: { num: number; d: string; node?: Node; g: number }[] = [];
+    const rings: { g: number; r: number; sw: number }[] = [];
     const cx = 500;
     const cy = 500;
     const inner = 86;
     const outer = 490;
-    const use = Math.min(depth, data.depth);
+    const use = depth;
     const step = (outer - inner) / use;
+    const pad = use > 10 ? 0.001 : 0.004;
+
     for (let g = 1; g <= use; g++) {
       const slots = 2 ** g;
       const width = (Math.PI * 2) / slots;
       const r0 = inner + (g - 1) * step;
-      const r1 = r0 + step - 1.2;
-      for (let s = 0; s < slots; s++) {
-        const num = 2 ** g + s;
-        const a0 = -Math.PI / 2 + s * width + 0.004;
-        const a1 = a0 + width - 0.008;
-        out.push({ num, d: wedge(cx, cy, r0, r1, a0, a1), node: data.nodes[String(num)], a0, a1, g });
+      const r1 = r0 + step - (use > 10 ? 0.6 : 1.2);
+      if (g <= 9) {
+        for (let s = 0; s < slots; s++) {
+          const num = 2 ** g + s;
+          const a0 = -Math.PI / 2 + s * width + pad;
+          const a1 = a0 + width - pad * 2;
+          out.push({ num, d: wedge(cx, cy, r0, r1, a0, a1), node: data.nodes[String(num)], g });
+        }
+      } else {
+        rings.push({ g, r: (r0 + r1) / 2, sw: Math.max(1, r1 - r0) });
+        const start = 2 ** g;
+        const end = start * 2;
+        for (const [key, node] of Object.entries(data.nodes)) {
+          const num = Number(key);
+          if (num >= start && num < end) {
+            const s = num - start;
+            const a0 = -Math.PI / 2 + s * width;
+            const a1 = a0 + width;
+            out.push({ num, d: wedge(cx, cy, r0, r1, a0, a1), node, g });
+          }
+        }
       }
     }
-    return out;
+    return { slices: out, outerRings: rings };
   }, [data, depth]);
 
   const legendCountries = useMemo(() => {
@@ -64,17 +82,21 @@ export default function Fan() {
         <>
           <div className="slider-row" style={{ marginBottom: 12 }}>
             <span>Generations</span>
-            <input type="range" min={4} max={Math.min(9, data.depth)} value={depth} aria-label="Generations shown" onChange={(e) => setDepth(Number(e.target.value))} />
+            <input type="range" min={4} max={15} value={depth} aria-label="Generations shown" onChange={(e) => setDepth(Number(e.target.value))} />
             <strong>{depth}</strong>
           </div>
           <div className="fan-layout">
             <svg className="fan-svg" viewBox="0 0 1000 1000" role="img" aria-label="Ancestor fan chart">
+              {outerRings.map((ring) => (
+                <circle key={ring.g} cx="500" cy="500" r={ring.r} fill="none" stroke="#efe6d6" strokeWidth={ring.sw} />
+              ))}
               {slices.map((slice) => (
                 <path
                   key={slice.num}
                   d={slice.d}
                   fill={slice.node ? (slice.node.lv ? "#e4d3b0" : countryColor(slice.node.c)) : "#efe6d6"}
                   stroke={slice.node ? "rgba(255,250,243,0.7)" : "#e3d5c2"}
+                  strokeWidth={slice.g > 9 ? 0.4 : 1}
                   strokeDasharray={slice.node ? undefined : "2 3"}
                   onClick={() => slice.node && setPicked(String(slice.num))}
                 />

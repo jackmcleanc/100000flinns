@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Kicker, Loading, PersonName, useLoad, type WikiRow } from "../ui";
+import { cap } from "../lib";
 
 type Event = {
   id: string; y: number; end: number; title: string; where: string; text: string;
@@ -50,23 +51,32 @@ function overlapsEvent(row: FamousRow, start: number, end: number) {
   return birth <= end && death >= start;
 }
 
+function shortSummary(text: string): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  const sentences = clean.match(/[^.!?]+[.!?]+/g);
+  if (sentences && sentences.length > 0) {
+    const two = sentences.slice(0, 2).join(" ").trim();
+    if (two.length <= 260) return two;
+    return sentences[0].trim();
+  }
+  return clean.length > 240 ? `${clean.slice(0, 237).trim()}…` : clean;
+}
+
 export default function HistoryPage() {
   const { data: events, error } = useLoad<Event[]>("/data/history.json");
   const { data: famous } = useLoad<FamousRow[]>("/data/famous.json");
   const { data: wiki } = useLoad<Record<string, WikiRow>>("/data/wiki.json");
 
-  const matchedByEvent = useMemo(() => {
-    const out: Record<string, { i: number; n: string; r: string; age: number | null }[]> = {};
-    if (!events || !famous || !wiki) return out;
+  const matchedEvents = useMemo(() => {
+    if (!events || !famous || !wiki) return [];
+    const out: { event: Event; people: { i: number; n: string; r: string; age: number | null; summary: string }[] }[] = [];
 
     for (const ev of events) {
       const rule = EVENT_RULES[ev.id];
-      if (!rule) {
-        out[ev.id] = [];
-        continue;
-      }
+      if (!rule) continue;
+
       const seenUrls = new Set<string>();
-      const hits: { i: number; n: string; r: string; age: number | null }[] = [];
+      const hits: { i: number; n: string; r: string; age: number | null; summary: string }[] = [];
 
       for (const row of famous) {
         const w = wiki[String(row.i)];
@@ -79,11 +89,13 @@ export default function HistoryPage() {
 
         seenUrls.add(w.u);
         const age = row.y != null && row.y <= ev.y ? ev.y - row.y : null;
-        hits.push({ i: row.i, n: row.n, r: row.r, age });
-        if (hits.length >= 16) break;
+        hits.push({ i: row.i, n: row.n, r: row.r, age, summary: shortSummary(w.s) });
+        if (hits.length >= 5) break;
       }
 
-      out[ev.id] = hits;
+      if (hits.length > 0) {
+        out.push({ event: ev, people: hits });
+      }
     }
     return out;
   }, [events, famous, wiki]);
@@ -95,36 +107,34 @@ export default function HistoryPage() {
       <Kicker>Time</Kicker>
       <h1>The family in world history</h1>
       <p className="deck">
-        People in the tree who were directly involved in or affected by these events—barons at Magna Carta, Norman lords after 1066, commanders and figures in the battles and upheavals. Hover any name for a summary, or click to open Wikipedia.
+        Up to five figures in the tree directly involved in or affected by each event—how they were connected to it and how they are related to Helen. Hover any name for a summary, or click to open Wikipedia.
       </p>
       {error && <p className="empty">{error}</p>}
       {loading && <Loading />}
       <div className="timeline">
-        {(events || []).map((event) => {
-          const people = matchedByEvent[event.id] || [];
-          return (
-            <article key={event.id} className="event">
-              <Kicker>{event.y === event.end ? event.y : `${event.y}–${event.end}`} · {event.where}</Kicker>
-              <h2>{event.title}</h2>
-              <p>{event.text}</p>
-              <p className="meta">
-                {people.length > 0
-                  ? `${people.length} documented ${people.length === 1 ? "figure" : "figures"} in the tree linked to this event.`
-                  : "No Wikipedia-documented figure in the tree is directly linked to this event."}
-              </p>
-              {people.length > 0 && (
-                <div className="chips">
-                  {people.map((person) => (
-                    <span key={person.i} className="ancestor-chip">
-                      <PersonName id={person.i} name={person.n} />
-                      {person.age != null && person.age >= 0 && person.age <= 100 ? ` · age ${person.age}` : ""}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </article>
-          );
-        })}
+        {matchedEvents.map(({ event, people }) => (
+          <article key={event.id} className="event">
+            <Kicker>{event.y === event.end ? event.y : `${event.y}–${event.end}`} · {event.where}</Kicker>
+            <h2>{event.title}</h2>
+            <p>{event.text}</p>
+            <ul className="history-people" style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 10 }}>
+              {people.map((person) => (
+                <li key={person.i} style={{ paddingTop: 8, borderTop: "1px solid var(--line)" }}>
+                  <div>
+                    <strong><PersonName id={person.i} name={person.n} /></strong>
+                    {person.r && (
+                      <span className="meta"> · {cap(person.r)} of Helen</span>
+                    )}
+                    {person.age != null && person.age >= 0 && person.age <= 100 && (
+                      <span className="meta"> (age {person.age})</span>
+                    )}
+                  </div>
+                  <p className="note" style={{ margin: "4px 0 0" }}>{person.summary}</p>
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))}
       </div>
     </main>
   );
