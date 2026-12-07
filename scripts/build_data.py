@@ -1981,8 +1981,6 @@ def main():
             key = p.surname.casefold()
             surn_total[key] += 1
             surn_display[key][p.surname] += 1
-            if p.by is not None:
-                surn_cent[key][century_start(p.by)] += 1
             if ctry:
                 surn_country[key][ctry] += 1
             if len(surn_samples[key]) < 5:
@@ -2332,33 +2330,79 @@ def main():
         "yearMax": max((p.dy or p.by or 0) for p in people if not p.living),
     }
 
+    # Place undated and living people in a century without publishing their dates.
+    years = {p.i: p.by for p in people if p.by is not None}
+    parents = defaultdict(list)
+    kids = defaultdict(list)
+    for p in people:
+        for par in (p.father, p.mother):
+            if par is None:
+                continue
+            parents[p.i].append(par)
+            kids[par].append(p.i)
+    for _round in range(8):
+        changed = False
+        for p in people:
+            if p.i in years:
+                continue
+            py = [years[i] for i in parents[p.i] if i in years]
+            cy = [years[i] for i in kids[p.i] if i in years]
+            est = None
+            if py:
+                est = int(round(sum(py) / len(py))) + 30
+            elif cy:
+                est = int(round(sum(cy) / len(cy))) - 30
+            if est is not None and TODAY[0] < est <= TODAY[0] + 40:
+                est = TODAY[0]
+            if est is not None and 400 <= est <= TODAY[0]:
+                years[p.i] = est
+                changed = True
+        if not changed:
+            break
+    surn_cent.clear()
+    for p in people:
+        surn = p.surname or ""
+        if len(surn) < 2 or junk_person_name(surn):
+            continue
+        y = years.get(p.i)
+        if y is None:
+            continue
+        key = surn.casefold()
+        surn_cent[key][century_start(y)] += 1
+        if not surn_display[key]:
+            surn_display[key][surn] += 1
+
     # surname explorer + river
     def surname_disp(key):
         return surn_display[key].most_common(1)[0][0]
 
-    river_centuries = list(range(800, 2000, 100))
-    top_keys = [k for k, _ in surn_total.most_common(8)]
-    flinn_key = "flinn"
-    if flinn_key not in top_keys and surn_total.get(flinn_key):
-        top_keys.append(flinn_key)
+    river_centuries = list(range(800, 2100, 100))
+    top_keys = []
+    seen_keys = set()
+    for c in river_centuries:
+        ranked = sorted(surn_cent, key=lambda k: -surn_cent[k].get(c, 0))
+        picked = 0
+        for k in ranked:
+            if surn_cent[k].get(c, 0) <= 0:
+                break
+            if k not in seen_keys:
+                seen_keys.add(k)
+                top_keys.append(k)
+            picked += 1
+            if picked >= 5:
+                break
+    if "flinn" in surn_cent and "flinn" not in seen_keys:
+        top_keys.append("flinn")
 
     def series_for(keys):
         series = []
         for k in keys:
-            if not surn_total.get(k):
+            if k not in surn_cent and not surn_total.get(k):
                 continue
             series.append({"n": surname_disp(k), "v": [surn_cent[k].get(c, 0) for c in river_centuries]})
-        other = []
-        keyset = set(keys)
-        for c in river_centuries:
-            tot = 0
-            for k, counter in surn_cent.items():
-                if k in keyset:
-                    continue
-                tot += counter.get(c, 0)
-            other.append(tot)
-        series.append({"n": "Other surnames", "v": other})
         return series
+
+    river_totals = [sum(counter.get(c, 0) for counter in surn_cent.values()) for c in river_centuries]
 
     near_names = ["Flinn", "Asher", "Bradshaw", "Robertson", "Barclay", "Taylor", "Martin", "Stewart"]
     near_keys = []
@@ -2391,8 +2435,8 @@ def main():
         "distinct": len(surn_total),
         "index": index,
         "details": details,
-        "river": {"centuries": river_centuries, "series": series_for(top_keys)},
-        "nearRiver": {"centuries": river_centuries, "series": series_for(near_keys)},
+        "river": {"centuries": river_centuries, "totals": river_totals, "series": series_for(top_keys)},
+        "nearRiver": {"centuries": river_centuries, "totals": river_totals, "series": series_for(near_keys)},
         "flinn": next((d for d in details if d["n"].casefold() == "flinn"), None),
     }
 

@@ -4,7 +4,7 @@ import { centuryLabel, countryColor, yearLabel } from "../lib";
 import origins from "../surname-origins.json";
 
 type Detail = { n: string; c: number; cent: Record<string, number>; country: string; samples: [number, string, number][] };
-type River = { centuries: number[]; series: { n: string; v: number[] }[] };
+type River = { centuries: number[]; totals?: number[]; series: { n: string; v: number[] }[] };
 type Payload = { distinct: number; index: [string, number][]; details: Detail[]; river: River; nearRiver: River };
 
 const PALETTE = ["#7c2f2a", "#2c4d73", "#3e7a42", "#a67c3d", "#6a3e6a", "#1f4e86", "#c4652e", "#2f4a3c", "#8d7b6a", "#541e1c", "#8a4d5c", "#3a5f82"];
@@ -29,17 +29,12 @@ function RiverChart({
   const top = 12;
   const plotW = width - left - 8;
   const plotH = height - bottom - top;
-  const shown = series.map((item) => ({
-    n: item.n,
-    v: item.v.map((value, i) => (share ? (totals[i] ? (100 * value) / totals[i] : 0) : value)),
-  }));
-  const colMax = centuries.map((_, i) => shown.reduce((sum, item) => sum + (item.v[i] || 0), 0));
-  const peak = Math.max(1, ...colMax);
+  const shown = series;
+  const colSum = centuries.map((_, i) => Math.max(1, shown.reduce((sum, item) => sum + (item.v[i] || 0), 0)));
   const x = (i: number) => left + ((i + 0.5) * plotW) / centuries.length;
-  const y = (v: number) => top + (1 - v / peak) * plotH;
   const cursor = centuries.map(() => top + plotH);
   const paths = shown.map((item) => {
-    const topEdge = item.v.map((value, i) => cursor[i] - (value / peak) * plotH);
+    const topEdge = item.v.map((value, i) => cursor[i] - ((value || 0) / colSum[i]) * plotH);
     let d = `M ${x(0) - plotW / centuries.length / 2} ${cursor[0]}`;
     centuries.forEach((_, i) => {
       d += ` L ${x(i) - plotW / centuries.length / 2} ${topEdge[i]} L ${x(i) + plotW / centuries.length / 2} ${topEdge[i]}`;
@@ -159,34 +154,32 @@ function RiverView({
   tip: number;
   onPick: (index: number) => void;
 }) {
-  const centuries = data.river.centuries;
-  const totals = centuries.map((_, i) => data.river.series.reduce((sum, series) => sum + (series.v[i] || 0), 0));
-  const names = near
-    ? ["Flinn", "Asher", "Bradshaw", "Robertson", "Barclay", "Taylor", "Martin", "Stewart"]
-    : [...data.details].sort((a, b) => b.c - a.c).slice(0, 12).map((row) => row.n);
-  const byName = new Map(data.details.map((row) => [row.n.toLowerCase(), row]));
-  const series = names.map((name) => {
-    const row = byName.get(name.toLowerCase());
-    return { n: row?.n || name, v: centuries.map((c) => row?.cent[String(c)] || 0) };
-  }).filter((row) => row.v.some((value) => value > 0));
+  const river = near ? data.nearRiver : data.river;
+  const centuries = river.centuries;
+  const series = river.series.filter((row) => row.n !== "Other surnames" && row.v.some((value) => value > 0));
+  const totals = river.totals && river.totals.length === centuries.length
+    ? river.totals
+    : centuries.map((_, i) => series.reduce((sum, row) => sum + (row.v[i] || 0), 0));
   const index = Math.max(0, Math.min(tip, centuries.length - 1));
   return (
     <>
-      <p className="note">Tap a century. {share ? "Each band is that name’s share of births in the century." : "Counts only — other surnames are left out so these ones stay visible."}</p>
+      <p className="note">Tap a century. Each column is that century’s own common surnames, drawn to the same height. {share ? "The percentage is the share of everyone placed in that century." : "The number is how many people carry that surname in the century."} Living people are counted by name only.</p>
       <RiverChart centuries={centuries} series={series} totals={totals} share={share} onPick={onPick} />
       <div className="legend">
-        {series.map((row, i) => (
+        {series.map((row, i) => (row.v[index] ? (
           <span key={row.n}><i style={{ background: PALETTE[i % PALETTE.length] }} />{row.n}</span>
-        ))}
+        ) : null))}
       </div>
       <div className="river-tip">
         <strong>{centuryLabel(centuries[index])}</strong>
         <ul>
-          {series.map((row, i) => {
-            const count = data.details.find((item) => item.n === row.n)?.cent[String(centuries[index])] || row.v[index];
-            const pct = totals[index] ? Math.round((1000 * count) / totals[index]) / 10 : 0;
-            return <li key={row.n}><i style={{ background: PALETTE[i % PALETTE.length] }} />{row.n}: {count.toLocaleString("en-GB")} ({pct}%)</li>;
-          })}
+          {series.map((row, i) => ({ row, i, count: row.v[index] || 0 }))
+            .filter((item) => item.count > 0)
+            .sort((a, b) => b.count - a.count)
+            .map(({ row, i, count }) => {
+              const pct = totals[index] ? Math.round((1000 * count) / totals[index]) / 10 : 0;
+              return <li key={row.n}><i style={{ background: PALETTE[i % PALETTE.length] }} />{row.n}: {count.toLocaleString("en-GB")} ({pct}%)</li>;
+            })}
         </ul>
       </div>
     </>
