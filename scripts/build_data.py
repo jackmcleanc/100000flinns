@@ -1876,6 +1876,18 @@ def main():
 
     birth_n = death_n = marr_n = 0
     geo_birth = 0
+    mapped_people = defaultdict(dict)
+    mapped_surn = defaultdict(Counter)
+
+    def note_mapped(century, person, country, prefer):
+        slot = mapped_people[century]
+        if person.i not in slot:
+            slot[person.i] = country or ""
+            surn = person.surname or ""
+            if len(surn) >= 2 and not junk_person_name(surn):
+                mapped_surn[century][surn] += 1
+        elif prefer and country:
+            slot[person.i] = country
 
     for p in people:
         if p.living:
@@ -1894,6 +1906,7 @@ def main():
             if p._bcoord is not None:
                 points[cs][p._bcoord][0] += 1
                 push_note(cs, p._bcoord, "b", p, p.by)
+                note_mapped(cs, p, bhit["country"] if bhit else "", True)
                 geo_birth += 1
             if bhit:
                 homeland[bhit["label"]] += 1
@@ -1905,6 +1918,7 @@ def main():
             dcs = century_start(p.dy)
             points[dcs][p._dcoord][1] += 1
             push_note(dcs, p._dcoord, "d", p, p.dy)
+            note_mapped(dcs, p, dhit["country"] if dhit else "", False)
         elif p.dy is not None:
             death_n += 1
         if (
@@ -1931,6 +1945,7 @@ def main():
             for spouse_id in (fam.h, fam.w):
                 if spouse_id is not None and not people[spouse_id].living:
                     push_note(mcs, cid, "m", people[spouse_id], fam.marr["y"])
+                    note_mapped(mcs, people[spouse_id], hit["country"] if hit else "", False)
 
     # stats
     log("Aggregating stats…")
@@ -2800,6 +2815,32 @@ def main():
         flist = [[a, b, n] for (a, b), n in fl]
         tag = f"m{-c}" if c < 0 else str(c)
         write_json(OUT / "map" / f"{tag}.json", {"p": plist, "f": flist})
+
+    life_by_c = {row["c"]: row for row in life_rows}
+    century_stats = {}
+    for c in centuries_present:
+        people_map = mapped_people.get(c) or {}
+        counts = Counter((country or "Other") for country in people_map.values())
+        named = [(country, n) for country, n in counts.most_common() if country != "Other"]
+        other = counts.get("Other", 0) + sum(n for _, n in named[5:])
+        surnames = mapped_surn.get(c)
+        top_surn = surnames.most_common(1)[0] if surnames else None
+        row = {
+            "people": len(people_map),
+            "b": sum(v[0] for v in points[c].values()),
+            "d": sum(v[1] for v in points[c].values()),
+            "m": sum(v[2] for v in points[c].values()),
+            "countries": named[:5],
+            "other": other,
+        }
+        if top_surn:
+            row["surname"] = top_surn[0]
+            row["sn"] = top_surn[1]
+        life = life_by_c.get(c)
+        if life and life["n"] >= 200 and life.get("mean") is not None:
+            row["life"] = life["mean"]
+        century_stats[str(c)] = row
+    write_json(OUT / "map" / "century-stats.json", century_stats)
 
     # places index for search (births >= 3)
     place_index = []

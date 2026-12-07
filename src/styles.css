@@ -131,7 +131,26 @@ a.wiki-ext { margin-left: 0.35em; font-size: 0.72em; font-weight: 650; color: #7
 }
 .slider-row { display: flex; align-items: center; gap: 10px; }
 .slider-row input[type="range"] { flex: 1; accent-color: var(--burgundy); }
+.map-layout { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .map-wrap { height: min(72vh, 720px); border-radius: 18px; overflow: hidden; border: 1px solid var(--line); position: relative; background: #e7dcc8; }
+.map-stats { order: -1; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+.map-stats-toggle {
+  width: 100%; display: flex; justify-content: space-between; gap: 12px; align-items: center;
+  background: none; border: 0; padding: 12px 14px; min-height: 48px; text-align: left;
+}
+.map-stats-body { display: none; padding: 0 14px 14px; }
+.map-stats-body.open { display: block; }
+.map-stat-people { margin: 0 0 8px; }
+.map-stat-people b { font-family: var(--serif); font-size: 1.6rem; display: block; }
+.map-countries { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.map-country { display: grid; grid-template-columns: minmax(72px, 110px) 1fr auto; gap: 6px; align-items: center; font-size: 0.85rem; }
+@media (min-width: 900px) {
+  .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
+  .map-wrap { grid-column: 1; grid-row: 1; }
+  .map-stats { order: 0; grid-column: 2; grid-row: 1; position: sticky; top: 12px; padding: 12px 14px 4px; }
+  .map-stats-toggle { display: none; }
+  .map-stats-body { display: block; padding: 0; }
+}
 .map-wrap .leaflet-container { height: 100%; width: 100%; background: #e7dcc8; font-family: var(--sans); }
 .mig-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 450; }
 .map-sheet {

@@ -5,9 +5,67 @@ import { cap, centuryLabel, centuryTag, load, span, yearLabel } from "../lib";
 type Place = [string, number, number, string];
 type MapPerson = [number, string, string, number | null, number | null, number | null, string, string, string, string];
 type Century = { p: [number, number, number, number, MapPerson[]?][]; f: [number, number, number][] };
+type CenturyStat = {
+  people: number;
+  b: number;
+  d: number;
+  m: number;
+  countries: [string, number][];
+  other: number;
+  surname?: string;
+  sn?: number;
+  life?: number;
+};
 type Sheet = { place: string; people: MapPerson[]; focus: number | null };
 
 const KIND: Record<string, string> = { b: "Born", d: "Died", m: "Married" };
+const COUNTRY_COLORS = ["#7c2f2a", "#a67c3d", "#2f4a3c", "#541e1c", "#8d6840", "#c4b49a"];
+
+function CenturyPanel({
+  label,
+  stat,
+  open,
+  onToggle,
+}: {
+  label: string;
+  stat: CenturyStat | null;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const rows = stat ? [...stat.countries, ["Other", stat.other] as [string, number]].filter((row) => row[1] > 0) : [];
+  const max = Math.max(1, ...rows.map((row) => row[1]));
+  return (
+    <aside className="map-stats">
+      <button className="map-stats-toggle" type="button" aria-expanded={open} onClick={onToggle}>
+        <span>{label || "This century"}</span>
+        <strong>{stat ? `${stat.people.toLocaleString("en-GB")} on the map` : "Century totals"}</strong>
+      </button>
+      <div className={open ? "map-stats-body open" : "map-stats-body"}>
+        <p className="kicker">{label}</p>
+        {!stat && <p className="note">No mapped events in this century.</p>}
+        {stat && (
+          <>
+            <p className="map-stat-people"><b>{stat.people.toLocaleString("en-GB")}</b> people with a mapped event</p>
+            <div className="map-countries">
+              {rows.map(([name, count], index) => (
+                <div className="map-country" key={name}>
+                  <span>{name}</span>
+                  <span className="bar-track">
+                    <span style={{ width: `${(100 * count) / max}%`, background: COUNTRY_COLORS[Math.min(index, COUNTRY_COLORS.length - 1)] }} />
+                  </span>
+                  <b>{count.toLocaleString("en-GB")}</b>
+                </div>
+              ))}
+            </div>
+            <p className="meta">{stat.b.toLocaleString("en-GB")} births · {stat.m.toLocaleString("en-GB")} marriages · {stat.d.toLocaleString("en-GB")} deaths</p>
+            {stat.surname && <p>Most common surname: <strong>{stat.surname}</strong> <span className="meta">({stat.sn?.toLocaleString("en-GB")})</span></p>}
+            {stat.life != null && <p>Average lifespan: <strong>{stat.life}</strong> years</p>}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
 
 export default function MapPage() {
   const host = useRef<HTMLDivElement>(null);
@@ -21,6 +79,8 @@ export default function MapPage() {
   const [flowsOn, setFlowsOn] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [century, setCentury] = useState<Century | null>(null);
+  const [centuryStats, setCenturyStats] = useState<Record<string, CenturyStat> | null>(null);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const openRef = useRef<(place: string, people: MapPerson[]) => void>(() => {});
@@ -50,10 +110,12 @@ export default function MapPage() {
     Promise.all([
       load<{ centuries: number[]; note: string }>("/data/map/meta.json"),
       load<Place[]>("/data/map/places.json"),
-    ]).then(([m, p]) => {
+      load<Record<string, CenturyStat>>("/data/map/century-stats.json"),
+    ]).then(([m, p, stats]) => {
       if (!live) return;
       setMeta(m);
       setPlaces(p);
+      setCenturyStats(stats);
       placesRef.current = p;
       const modern = m.centuries.findIndex((c) => c >= 1800);
       setIndex(modern >= 0 ? modern : Math.max(0, m.centuries.length - 1));
@@ -268,7 +330,8 @@ function PersonNote({ person, place }: { person: MapPerson; place: string }) {
           </button>
         </div>
       </div>
-      <div className="map-wrap" style={{ marginTop: 12 }}>
+      <div className="map-layout">
+      <div className="map-wrap">
         <div ref={host} style={{ height: "100%" }} />
         <canvas ref={canvasRef} className="mig-canvas" />
         {sheet && (
@@ -300,6 +363,13 @@ function PersonNote({ person, place }: { person: MapPerson; place: string }) {
             )}
           </aside>
         )}
+      </div>
+      <CenturyPanel
+        label={start == null ? "" : centuryLabel(start)}
+        stat={start == null ? null : centuryStats?.[String(start)] || null}
+        open={statsOpen}
+        onToggle={() => setStatsOpen((value) => !value)}
+      />
       </div>
     </main>
   );
