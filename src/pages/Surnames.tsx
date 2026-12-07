@@ -9,6 +9,15 @@ type Payload = { distinct: number; index: [string, number][]; details: Detail[];
 
 const PALETTE = ["#7c2f2a", "#2c4d73", "#3e7a42", "#a67c3d", "#6a3e6a", "#1f4e86", "#c4652e", "#2f4a3c", "#8d7b6a", "#541e1c", "#8a4d5c", "#3a5f82"];
 
+function caption(near: boolean, share: boolean, count: number) {
+  const who = near
+    ? `Helen’s close family surnames (${count} names from her ancestors within 4 generations)`
+    : `the surnames that lead each century (${count} names)`;
+  return share
+    ? `Share of each century held by ${who}.`
+    : `Number of people with ${who}, by century.`;
+}
+
 function RiverChart({
   centuries,
   series,
@@ -29,12 +38,15 @@ function RiverChart({
   const top = 12;
   const plotW = width - left - 8;
   const plotH = height - bottom - top;
-  const shown = series;
-  const colSum = centuries.map((_, i) => Math.max(1, shown.reduce((sum, item) => sum + (item.v[i] || 0), 0)));
+  const shown = series.map((item) => ({
+    n: item.n,
+    v: item.v.map((value, i) => (share ? (totals[i] ? (100 * value) / totals[i] : 0) : value)),
+  }));
+  const peak = share ? 100 : Math.max(1, ...centuries.map((_, i) => shown.reduce((sum, item) => sum + (item.v[i] || 0), 0)));
   const x = (i: number) => left + ((i + 0.5) * plotW) / centuries.length;
   const cursor = centuries.map(() => top + plotH);
   const paths = shown.map((item) => {
-    const topEdge = item.v.map((value, i) => cursor[i] - ((value || 0) / colSum[i]) * plotH);
+    const topEdge = item.v.map((value, i) => cursor[i] - ((value || 0) / peak) * plotH);
     let d = `M ${x(0) - plotW / centuries.length / 2} ${cursor[0]}`;
     centuries.forEach((_, i) => {
       d += ` L ${x(i) - plotW / centuries.length / 2} ${topEdge[i]} L ${x(i) + plotW / centuries.length / 2} ${topEdge[i]}`;
@@ -89,10 +101,19 @@ export default function Surnames() {
       {!data && !error && <Loading />}
       {data && (
         <>
-          <div className="row">
-            <button className={!near ? "chip on" : "chip"} type="button" onClick={() => setNear(false)}>Top surnames</button>
-            <button className={near ? "chip on" : "chip"} type="button" onClick={() => setNear(true)}>Near family</button>
-            <button className={share ? "chip on" : "chip"} type="button" onClick={() => setShare((value) => !value)}>{share ? "Share of century" : "Counts"}</button>
+          <div className="control-block">
+            <span className="control-label" id="show-label">Show</span>
+            <div className="segment" role="group" aria-labelledby="show-label">
+              <button className={!near ? "on" : ""} type="button" aria-pressed={!near} onClick={() => setNear(false)}>Most common in the tree</button>
+              <button className={near ? "on" : ""} type="button" aria-pressed={near} onClick={() => setNear(true)}>Helen’s close family names</button>
+            </div>
+          </div>
+          <div className="control-block">
+            <span className="control-label" id="measure-label">Measure</span>
+            <div className="segment" role="group" aria-labelledby="measure-label">
+              <button className={!share ? "on" : ""} type="button" aria-pressed={!share} onClick={() => setShare(false)}>Number of people</button>
+              <button className={share ? "on" : ""} type="button" aria-pressed={share} onClick={() => setShare(true)}>Share of each century</button>
+            </div>
           </div>
           <div className="card" style={{ marginTop: 12 }}>
             <RiverView data={data} near={near} share={share} tip={tip} onPick={setTip} />
@@ -163,7 +184,8 @@ function RiverView({
   const index = Math.max(0, Math.min(tip, centuries.length - 1));
   return (
     <>
-      <p className="note">Tap a century. Each column is that century’s own common surnames, drawn to the same height. {share ? "The percentage is the share of everyone placed in that century." : "The number is how many people carry that surname in the century."} Living people are counted by name only.</p>
+      <p className="chart-caption">{caption(near, share, series.length)}</p>
+      <p className="note">Tap a century. Living people are counted by name only.</p>
       <RiverChart centuries={centuries} series={series} totals={totals} share={share} onPick={onPick} />
       <div className="legend">
         {series.map((row, i) => (row.v[index] ? (

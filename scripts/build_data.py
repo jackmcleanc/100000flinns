@@ -2404,12 +2404,24 @@ def main():
 
     river_totals = [sum(counter.get(c, 0) for counter in surn_cent.values()) for c in river_centuries]
 
-    near_names = ["Flinn", "Asher", "Bradshaw", "Robertson", "Barclay", "Taylor", "Martin", "Stewart"]
-    near_keys = []
-    for name in near_names:
-        k = name.casefold()
-        if surn_total.get(k):
-            near_keys.append(k)
+    # Surnames of Helen and her ancestors within 4 generations.
+    # A living ancestor is included only when their public name already shows the surname.
+    close_best = {}
+    for p in people:
+        gen = rel["helen_gen"].get(p.i)
+        if gen is None or gen > 4:
+            continue
+        surn = p.surname or ""
+        if len(surn) < 2 or junk_person_name(surn):
+            continue
+        if p.living and p.i != helen_i and norm_key(surn) not in {"flinn", "flynn"}:
+            continue
+        key = surn.casefold()
+        if key not in surn_cent:
+            continue
+        if key not in close_best or gen < close_best[key]:
+            close_best[key] = gen
+    near_keys = sorted(close_best, key=lambda k: (close_best[k], -sum(surn_cent[k].values()), k))
 
     index = []
     details = []
