@@ -49,9 +49,21 @@ img { max-width: 100%; }
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; flex-direction: column; text-decoration: none; color: inherit; }
-.brand strong { font-family: var(--serif); font-weight: 560; font-size: 1.25rem; letter-spacing: -0.03em; }
-.brand span { color: var(--ink-soft); font-size: 0.78rem; }
+.brand {
+  display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0;
+  text-decoration: none; color: var(--ink);
+  transition: transform 0.15s ease;
+}
+.brand:hover { transform: translateY(-1px); }
+.brand-mark {
+  width: 38px; height: 38px; flex: none;
+  filter: drop-shadow(0 3px 8px rgba(84, 30, 28, 0.22));
+}
+.brand strong {
+  font-family: var(--serif); font-weight: 680; font-size: 1.55rem;
+  letter-spacing: -0.03em; line-height: 1; white-space: nowrap;
+}
+.brand-num { color: var(--burgundy); }
 .desktop-nav {
   display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%;
   flex: 1 0 100%; -webkit-overflow-scrolling: touch;
@@ -262,6 +274,8 @@ th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 
 @media (min-width: 800px) {
+  .brand-mark { width: 42px; height: 42px; }
+  .brand strong { font-size: 1.7rem; }
   .grid-3 { grid-template-columns: repeat(3, 1fr); }
   .grid-2 { grid-template-columns: 1.2fr 0.8fr; }
   .fan-layout { grid-template-columns: 1.4fr 0.8fr; align-items: start; }

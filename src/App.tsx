@@ -41,6 +41,24 @@ function Icon({ d }: { d: string }) {
   );
 }
 
+function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="2" y="2" width="36" height="36" rx="11" fill="#541e1c" stroke="#a67c3d" strokeWidth="1.6" />
+      <path d="M20 31V17" stroke="#e7d3ae" strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M20 22C16.5 21 13.8 18.6 12.6 15.2" fill="none" stroke="#e7d3ae" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M20 22C23.5 21 26.2 18.6 27.4 15.2" fill="none" stroke="#e7d3ae" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M20 17C18.2 14.4 17.8 12.2 18.2 10.4" fill="none" stroke="#e7d3ae" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M20 17C21.8 14.4 22.2 12.2 21.8 10.4" fill="none" stroke="#e7d3ae" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="12.2" cy="14.2" r="2.2" fill="#e7d3ae" />
+      <circle cx="27.8" cy="14.2" r="2.2" fill="#e7d3ae" />
+      <circle cx="17.8" cy="9.8" r="2" fill="#a67c3d" />
+      <circle cx="22.2" cy="9.8" r="2" fill="#a67c3d" />
+      <circle cx="20" cy="31" r="2" fill="#a67c3d" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [path, setPath] = useState(window.location.pathname);
   const [more, setMore] = useState(false);
@@ -109,7 +127,8 @@ export default function App() {
       <a className="skip" href="#content">Skip to content</a>
       <header className="topbar">
         <A to="/" className="brand">
-          <strong>100,000 Flinns</strong>
+          <BrandMark />
+          <strong><span className="brand-num">100,000</span> Flinns</strong>
         </A>
         <nav className="desktop-nav" aria-label="Primary">
           {LINKS.map(([href, label]) => (
