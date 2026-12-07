@@ -45,6 +45,16 @@ type Stats = {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+function surnameColor(index: number, count: number) {
+  const stops: [number, number, number][] = [[84, 30, 28], [124, 47, 42], [166, 124, 61], [47, 74, 60]];
+  const t = count <= 1 ? 0 : index / (count - 1);
+  const scaled = t * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(scaled));
+  const u = scaled - i;
+  const rgb = stops[i].map((channel, k) => Math.round(channel + (stops[i + 1][k] - channel) * u));
+  return `rgb(${rgb.join(", ")})`;
+}
+
 export default function Stats() {
   const { data, error } = useLoad<Stats>("/data/stats.json");
   const [pickedSurname, setPickedSurname] = useState<string | null>(null);
@@ -86,13 +96,18 @@ export default function Stats() {
         <section className="card">
           <h2>Surnames</h2>
           <p className="note">Tap a name for its origin.</p>
-          {data.topSurnames.slice(0, 12).map(([label, value]) => (
-            <button key={label} type="button" className="bar-row surname-btn" onClick={() => setPickedSurname(label)}>
-              <span className="bar-label">{label}</span>
-              <span className="bar-track"><span style={{ width: `${(100 * value) / data.topSurnames[0][1]}%` }} /></span>
-              <b>{value.toLocaleString("en-GB")}</b>
-            </button>
-          ))}
+          {data.topSurnames.slice(0, 12).map(([label, value], index, list) => {
+            const max = Math.max(...list.map((row) => row[1]));
+            return (
+              <button key={label} type="button" className="bar-row surname-btn" onClick={() => setPickedSurname(label)}>
+                <span className="bar-label">{label}</span>
+                <span className="bar-track">
+                  <span style={{ width: `${(100 * value) / max}%`, background: surnameColor(index, list.length) }} />
+                </span>
+                <b>{value.toLocaleString("en-GB")}</b>
+              </button>
+            );
+          })}
         </section>
       </div>
 

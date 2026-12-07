@@ -163,7 +163,7 @@ a.wiki-ext { margin-left: 0.35em; font-size: 0.72em; font-weight: 650; color: #7
 .river-tip li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
 .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-track { height: 10px; background: var(--cream-deep); border-radius: 99px; overflow: hidden; }
-.bar-track span { display: block; height: 100%; border-radius: 99px; }
+.bar-track span { display: block; height: 100%; border-radius: 99px; background: var(--burgundy); }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
