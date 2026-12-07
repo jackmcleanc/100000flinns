@@ -110,7 +110,6 @@ export default function App() {
       <header className="topbar">
         <A to="/" className="brand">
           <strong>100,000 Flinns</strong>
-          <span>Measured from Helen Flinn Cryer</span>
         </A>
         <nav className="desktop-nav" aria-label="Primary">
           {LINKS.map(([href, label]) => (
