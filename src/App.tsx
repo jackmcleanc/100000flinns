@@ -13,6 +13,7 @@ import Lifespans from "./pages/Lifespans";
 import Names from "./pages/Names";
 import Homelands from "./pages/Homelands";
 import Line from "./pages/Line";
+import Lds from "./pages/Lds";
 
 const LINKS = [
   ["/", "Home"],
@@ -27,6 +28,7 @@ const LINKS = [
   ["/homelands", "Homelands"],
   ["/history", "World history"],
   ["/lifespans", "Lifespans"],
+  ["/lds", "LDS"],
 ] as const;
 
 function Icon({ d }: { d: string }) {
@@ -68,6 +70,7 @@ export default function App() {
       "/homelands": "Homelands · 100,000 Flinns",
       "/history": "In world history · 100,000 Flinns",
       "/lifespans": "Lifespans · 100,000 Flinns",
+      "/lds": "LDS · 100,000 Flinns",
     };
     document.title = titles[path] || (path.startsWith("/person/") ? "A relative · 100,000 Flinns" : "100,000 Flinns");
   }, [path]);
@@ -84,6 +87,7 @@ export default function App() {
   else if (path === "/homelands") page = <Homelands />;
   else if (path === "/history") page = <HistoryPage />;
   else if (path === "/lifespans") page = <Lifespans />;
+  else if (path === "/lds") page = <Lds />;
   else if (path.startsWith("/person/")) {
     const id = Number(path.split("/")[2]);
     page = Number.isFinite(id) ? <Person id={id} /> : <Home />;

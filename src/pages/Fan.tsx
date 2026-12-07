@@ -44,6 +44,15 @@ export default function Fan() {
     return out;
   }, [data, depth]);
 
+  const legendCountries = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const slice of slices) {
+      const c = slice.node && !slice.node.lv ? slice.node.c : undefined;
+      if (c) counts.set(c, (counts.get(c) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+  }, [slices]);
+
   return (
     <main className="page">
       <Kicker>Tree</Kicker>
@@ -87,10 +96,9 @@ export default function Fan() {
                 <p className="note">Choose a coloured slice. Pale gaps are ancestors the file does not name.</p>
               )}
               <div className="legend" style={{ marginTop: 16 }}>
-                <span><i style={{ background: "#7c2f2a" }} />England</span>
-                <span><i style={{ background: "#2c4d73" }} />Scotland</span>
-                <span><i style={{ background: "#3e7a42" }} />Ireland</span>
-                <span><i style={{ background: "#1f4e86" }} />France</span>
+                {legendCountries.map((country) => (
+                  <span key={country}><i style={{ background: countryColor(country) }} />{country}</span>
+                ))}
                 <span><i style={{ background: "#e4d3b0" }} />Living</span>
                 <span><i style={{ background: "#efe6d6" }} />Unknown</span>
               </div>
