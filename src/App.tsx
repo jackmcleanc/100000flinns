@@ -13,11 +13,13 @@ import Lifespans from "./pages/Lifespans";
 import Names from "./pages/Names";
 import Homelands from "./pages/Homelands";
 import Line from "./pages/Line";
-import Lds from "./pages/Lds";
+import Christianity from "./pages/Christianity";
+import Landmarks from "./pages/Landmarks";
 
 const LINKS = [
   ["/", "Home"],
   ["/map", "Map"],
+  ["/landmarks", "Landmarks"],
   ["/famous", "Famous Flinns"],
   ["/fan", "Ancestor fan"],
   ["/generations", "Generations"],
@@ -28,7 +30,7 @@ const LINKS = [
   ["/homelands", "Homelands"],
   ["/history", "World history"],
   ["/lifespans", "Lifespans"],
-  ["/lds", "LDS"],
+  ["/christianity", "Christianity"],
 ] as const;
 
 function Icon({ d }: { d: string }) {
@@ -60,6 +62,7 @@ export default function App() {
     const titles: Record<string, string> = {
       "/": "100,000 Flinns",
       "/map": "Time-travel map · 100,000 Flinns",
+      "/landmarks": "Landmarks · 100,000 Flinns",
       "/famous": "Famous Flinns",
       "/fan": "Ancestor fan · 100,000 Flinns",
       "/generations": "Completeness · 100,000 Flinns",
@@ -70,13 +73,14 @@ export default function App() {
       "/homelands": "Homelands · 100,000 Flinns",
       "/history": "In world history · 100,000 Flinns",
       "/lifespans": "Lifespans · 100,000 Flinns",
-      "/lds": "LDS · 100,000 Flinns",
+      "/christianity": "Christianity · 100,000 Flinns",
     };
     document.title = titles[path] || (path.startsWith("/person/") ? "A relative · 100,000 Flinns" : "100,000 Flinns");
   }, [path]);
 
   let page = <Home />;
   if (path === "/map") page = <MapPage />;
+  else if (path === "/landmarks") page = <Landmarks />;
   else if (path === "/famous") page = <Famous />;
   else if (path === "/fan") page = <Fan />;
   else if (path === "/generations") page = <Generations />;
@@ -87,7 +91,7 @@ export default function App() {
   else if (path === "/homelands") page = <Homelands />;
   else if (path === "/history") page = <HistoryPage />;
   else if (path === "/lifespans") page = <Lifespans />;
-  else if (path === "/lds") page = <Lds />;
+  else if (path === "/christianity" || path === "/lds") page = <Christianity />;
   else if (path.startsWith("/person/")) {
     const id = Number(path.split("/")[2]);
     page = Number.isFinite(id) ? <Person id={id} /> : <Home />;

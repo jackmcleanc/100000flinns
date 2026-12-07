@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { A, Bars, Kicker, Loading, PersonName, useLoad } from "../ui";
-import { cap, centuryLabel, yearLabel } from "../lib";
+import { type CalEvent, cap, centuryLabel, yearLabel } from "../lib";
 import origins from "../surname-origins.json";
 
 type Oldest = { i: number; n: string; b: number; d: number; age: number; bd?: string; dd?: string; p: string; r: string };
@@ -57,10 +57,18 @@ function surnameColor(index: number, count: number) {
 
 export default function Stats() {
   const { data, error } = useLoad<Stats>("/data/stats.json");
+  const { data: calendar } = useLoad<Record<string, CalEvent[]>>("/data/calendar.json");
   const [pickedSurname, setPickedSurname] = useState<string | null>(null);
+
+  const jan1Births = useMemo(() => {
+    if (!calendar?.["01-01"]) return 0;
+    return calendar["01-01"].filter((ev) => ev.k === "born").length;
+  }, [calendar]);
+
   if (error) return <main className="page"><p className="empty">{error}</p></main>;
   if (!data) return <main className="page"><Loading /></main>;
   const life = data.lifespan.filter((row) => row.c >= 200 && row.c <= 1900 && (row.n >= 200 || row.c === 1900));
+  const adjustedMonths = data.months.map((value, i) => (i === 0 ? Math.max(0, value - jan1Births) : value));
   const originText = (name: string) => {
     const key = Object.keys(origins).find((item) => item.toLowerCase() === name.toLowerCase());
     return key ? (origins as Record<string, string>)[key] : "The origin of this surname is not recorded here.";
@@ -130,8 +138,10 @@ export default function Stats() {
 
       <section className="card" style={{ marginTop: 12 }}>
         <h2>Birth month</h2>
-        <p className="note">Only births with a recorded month are counted. A year on its own is left out, and it is not read as 1 January. January is still the fullest month, about 14% of these births, against about 6% to 9% in the other months.</p>
-        <Bars rows={data.months.map((value, i) => ({ label: MONTHS[i], value }))} />
+        <p className="note">
+          Only births with a recorded month are counted. A year on its own is left out, and 1 January dates{jan1Births > 0 ? ` (${jan1Births.toLocaleString("en-GB")} records)` : ""} are excluded because 1/1 is commonly entered as a default when the exact birthday is unknown.
+        </p>
+        <Bars rows={adjustedMonths.map((value, i) => ({ label: MONTHS[i], value }))} />
       </section>
 
       <section className="card" style={{ marginTop: 12 }}>
