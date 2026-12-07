@@ -65,13 +65,13 @@ img { max-width: 100%; }
 }
 .brand-num { color: var(--burgundy); }
 .desktop-nav {
-  display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%;
-  flex: 1 0 100%; -webkit-overflow-scrolling: touch;
+  display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%;
+  flex: 1 1 auto; min-width: 0; -webkit-overflow-scrolling: touch;
 }
-.desktop-nav a { white-space: nowrap; flex: none; }
+.desktop-nav a { white-space: nowrap; flex: none; font-size: 0.92rem; }
 .desktop-nav a, .sheet a {
   text-decoration: none; color: var(--ink);
-  padding: 6px 10px; border-radius: 999px;
+  padding: 5px 9px; border-radius: 999px;
 }
 .desktop-nav a.active, .sheet a.active, .bottom-nav a.active { background: var(--burgundy); color: #fffaf3; }
 
@@ -309,7 +309,7 @@ th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
   .doors { grid-template-columns: repeat(4, 1fr); }
   .page { padding-bottom: 48px; }
   .bottom-nav { display: none; }
-  .desktop-nav { flex: 1 1 auto; justify-content: flex-end; }
+  .desktop-nav { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; overflow-x: visible; row-gap: 4px; }
   h1 { font-size: 4.4rem; }
 }
 

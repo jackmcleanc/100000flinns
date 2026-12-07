@@ -12,7 +12,6 @@ import HistoryPage from "./pages/History";
 import Names from "./pages/Names";
 import Homelands from "./pages/Homelands";
 import Line from "./pages/Line";
-import Christianity from "./pages/Christianity";
 import Landmarks from "./pages/Landmarks";
 
 const LINKS = [
@@ -28,7 +27,6 @@ const LINKS = [
   ["/names", "First names"],
   ["/homelands", "Homelands"],
   ["/history", "World history"],
-  ["/christianity", "Christianity"],
 ] as const;
 
 function Icon({ d }: { d: string }) {
@@ -70,7 +68,6 @@ export default function App() {
       "/names": "First names · 100,000 Flinns",
       "/homelands": "Homelands · 100,000 Flinns",
       "/history": "In world history · 100,000 Flinns",
-      "/christianity": "Christianity · 100,000 Flinns",
     };
     document.title = titles[path] || (path.startsWith("/person/") ? "A relative · 100,000 Flinns" : "100,000 Flinns");
   }, [path]);
@@ -87,7 +84,6 @@ export default function App() {
   else if (path === "/names") page = <Names />;
   else if (path === "/homelands") page = <Homelands />;
   else if (path === "/history") page = <HistoryPage />;
-  else if (path === "/christianity" || path === "/lds") page = <Christianity />;
   else if (path.startsWith("/person/")) {
     const id = Number(path.split("/")[2]);
     page = Number.isFinite(id) ? <Person id={id} /> : <Home />;
