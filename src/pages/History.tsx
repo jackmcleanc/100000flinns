@@ -1,40 +1,130 @@
-import { Kicker, Loading, PersonName, useLoad } from "../ui";
+import { useMemo } from "react";
+import { Kicker, Loading, PersonName, useLoad, type WikiRow } from "../ui";
 
-type Shown = { i: number; n: string; gen: number; age: number | null; bornDuring: boolean; r: string };
 type Event = {
   id: string; y: number; end: number; title: string; where: string; text: string;
-  alive: number; shown: Shown[];
+  alive: number;
 };
 
+type FamousRow = {
+  i: number;
+  n: string;
+  y: number | null;
+  d: number | null;
+  t: string;
+  tier: string;
+  k: string;
+  e: string;
+  r: string;
+  c: string;
+  p: string;
+};
+
+const EVENT_RULES: Record<string, RegExp> = {
+  charlemagne: /\b(charlemagne|carolingian|frankish|franks|pope leo iii|holy roman|emperor of the romans|king of the franks|aachen|pepin)\b/i,
+  hastings: /\b(hastings|norman conquest|william the conqueror|william i of england|domesday|companion of william|duke of normandy|harold godwinson|1066|norman nobleman|anglo-norman|granted land|barony|normandy)\b/i,
+  magna: /\b(magna carta|runnymede|surety|sureties|barons'? war|king john|rebel baron|twenty-five|1215|charter of liberties|baron)\b/i,
+  plague: /\b(black death|plague|pestilence|1348|1349|1350|1351)\b/i,
+  agincourt: /\b(agincourt|azincourt|hundred years|henry v|harfleur|1415|battle of)\b/i,
+  roses: /\b(wars of the roses|bosworth|towton|tewkesbury|barnet|wakefield|st albans|lancastrian|yorkist|richard iii|henry vii|edward iv|henry vi|warwick the kingmaker|mortimer's cross)\b/i,
+  reformation: /\b(reformation|henry viii|dissolution of the monasteries|protestant|luther|cranmer|thomas cromwell|act of supremacy|catholic|anne boleyn|cardinal wolsey|tyndale|martyr)\b/i,
+  armada: /\b(armada|elizabeth i|francis drake|howard of effingham|tilbury|1588|spanish fleet|privy council)\b/i,
+  ulster: /\b(plantation of ulster|ulster|undertaker|londonderry|donegal|tyrone|fermanagh|armagh|james i|james vi)\b/i,
+  civil: /\b(civil war|royalist|parliamentarian|cavalier|roundhead|naseby|marston moor|edgehill|charles i|oliver cromwell|worcester|covenanter|new model army|long parliament)\b/i,
+  boyne: /\b(boyne|jacobite|william iii|james ii|williamite|aughrim|londonderry|glorious revolution|1690)\b/i,
+  union1707: /\b(act of union|1707|scottish parliament|queen anne|parliament of great britain|treaty of union)\b/i,
+  industry: /\b(industrial|steam|railway|canal|factory|mill|cotton|ironworks|coal|engineer|inventor|loom|textile)\b/i,
+  american: /\b(american revolution|revolutionary war|continental army|independence|bunker hill|yorktown|loyalist|george washington|1776|colonies)\b/i,
+  french: /\b(french revolution|bastille|napoleon|guillotine|jacobin|waterloo|trafalgar|napoleonic)\b/i,
+  union1801: /\b(act of union|1800|1801|irish parliament|1798|united irishman|united kingdom)\b/i,
+  famine: /\b(famine|potato|emigrat|ireland|irish|1845|1846|1847|1848)\b/i,
+  ww1: /\b(first world war|world war i|great war|somme|ypres|gallipoli|killed in action|western front|1914|1915|1916|1917|1918)\b/i,
+  easter: /\b(easter rising|1916|dublin|sinn|irish volunteers|proclamation)\b/i,
+  ww2: /\b(second world war|world war ii|blitz|d-day|raf|royal navy|dunkirk|1939|1940|1941|1942|1943|1944|1945)\b/i,
+};
+
+function overlapsEvent(row: FamousRow, start: number, end: number) {
+  if (row.y == null && row.d == null) return false;
+  const birth = row.y ?? (row.d != null ? row.d - 65 : 0);
+  const death = row.d ?? (row.y != null ? row.y + 70 : 0);
+  return birth <= end && death >= start;
+}
+
 export default function HistoryPage() {
-  const { data, error } = useLoad<Event[]>("/data/history.json");
+  const { data: events, error } = useLoad<Event[]>("/data/history.json");
+  const { data: famous } = useLoad<FamousRow[]>("/data/famous.json");
+  const { data: wiki } = useLoad<Record<string, WikiRow>>("/data/wiki.json");
+
+  const matchedByEvent = useMemo(() => {
+    const out: Record<string, { i: number; n: string; r: string; age: number | null }[]> = {};
+    if (!events || !famous || !wiki) return out;
+
+    for (const ev of events) {
+      const rule = EVENT_RULES[ev.id];
+      if (!rule) {
+        out[ev.id] = [];
+        continue;
+      }
+      const seenUrls = new Set<string>();
+      const hits: { i: number; n: string; r: string; age: number | null }[] = [];
+
+      for (const row of famous) {
+        const w = wiki[String(row.i)];
+        if (!w?.s) continue;
+        if (seenUrls.has(w.u)) continue;
+        if (!overlapsEvent(row, ev.y, ev.end)) continue;
+
+        const haystack = `${row.n} ${w.s}`;
+        if (!rule.test(haystack)) continue;
+
+        seenUrls.add(w.u);
+        const age = row.y != null && row.y <= ev.y ? ev.y - row.y : null;
+        hits.push({ i: row.i, n: row.n, r: row.r, age });
+        if (hits.length >= 16) break;
+      }
+
+      out[ev.id] = hits;
+    }
+    return out;
+  }, [events, famous, wiki]);
+
+  const loading = (!events || !famous || !wiki) && !error;
+
   return (
     <main className="page">
       <Kicker>Time</Kicker>
       <h1>The family in world history</h1>
       <p className="deck">
-        Direct ancestors of Helen who were alive, as far as the dates allow, when these events happened.
-        The closest generations are named.
+        People in the tree who were directly involved in or affected by these events—barons at Magna Carta, Norman lords after 1066, commanders and figures in the battles and upheavals. Hover any name for a summary, or click to open Wikipedia.
       </p>
       {error && <p className="empty">{error}</p>}
-      {!data && !error && <Loading />}
+      {loading && <Loading />}
       <div className="timeline">
-        {(data || []).map((event) => (
-          <article key={event.id} className="event">
-            <Kicker>{event.y === event.end ? event.y : `${event.y}–${event.end}`} · {event.where}</Kicker>
-            <h2>{event.title}</h2>
-            <p>{event.text}</p>
-            <p className="meta">{event.alive ? `${event.alive} direct ancestors overlap these years.` : "No dated direct ancestor overlaps these years."}</p>
-            <div className="chips">
-              {event.shown.map((person) => (
-                <span key={person.i} className="ancestor-chip">
-                  <PersonName id={person.i} name={person.n} />
-                  {person.bornDuring ? " · born during it" : person.age != null ? ` · age ${person.age}` : ""}
-                </span>
-              ))}
-            </div>
-          </article>
-        ))}
+        {(events || []).map((event) => {
+          const people = matchedByEvent[event.id] || [];
+          return (
+            <article key={event.id} className="event">
+              <Kicker>{event.y === event.end ? event.y : `${event.y}–${event.end}`} · {event.where}</Kicker>
+              <h2>{event.title}</h2>
+              <p>{event.text}</p>
+              <p className="meta">
+                {people.length > 0
+                  ? `${people.length} documented ${people.length === 1 ? "figure" : "figures"} in the tree linked to this event.`
+                  : "No Wikipedia-documented figure in the tree is directly linked to this event."}
+              </p>
+              {people.length > 0 && (
+                <div className="chips">
+                  {people.map((person) => (
+                    <span key={person.i} className="ancestor-chip">
+                      <PersonName id={person.i} name={person.n} />
+                      {person.age != null && person.age >= 0 && person.age <= 100 ? ` · age ${person.age}` : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
     </main>
   );

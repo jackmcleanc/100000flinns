@@ -79,9 +79,9 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 let wikiPromise: Promise<Record<string, { u: string; s: string }>> | null = null;
-type WikiRow = { u: string; s: string };
+export type WikiRow = { u: string; s: string };
 
-function useWiki(id: number): WikiRow | null {
+export function useWiki(id: number): WikiRow | null {
   const [row, setRow] = useState<WikiRow | null>(null);
   useEffect(() => {
     if (!wikiPromise) {
@@ -100,13 +100,29 @@ function useWiki(id: number): WikiRow | null {
 
 export function PersonName({ id, name }: { id: number; name: string }) {
   const row = useWiki(id);
+  if (!row) {
+    return (
+      <span className="pname">
+        <A to={`/person/${id}`}>{name}</A>
+      </span>
+    );
+  }
   return (
-    <span className="pname">
-      <A to={`/person/${id}`}>{name}</A>
-      {row && (
-        <a className="wiki-ext" href={row.u} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
-          Wikipedia
-        </a>
+    <span className="pname has-wiki">
+      <a
+        className="wiki-name"
+        href={row.u}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {name}
+      </a>
+      {row.s && (
+        <span className="wiki-tip" role="tooltip">
+          <strong>{name}</strong>
+          <span>{row.s}</span>
+        </span>
       )}
     </span>
   );
