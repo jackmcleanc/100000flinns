@@ -13,10 +13,12 @@ import Names from "./pages/Names";
 import Homelands from "./pages/Homelands";
 import Line from "./pages/Line";
 import Landmarks from "./pages/Landmarks";
+import FamilyPlaces from "./pages/FamilyPlaces";
 
 const LINKS = [
   ["/", "Home"],
   ["/map", "Map"],
+  ["/places", "Family places"],
   ["/landmarks", "Landmarks"],
   ["/famous", "Famous Flinns"],
   ["/fan", "Ancestor fan"],
@@ -58,6 +60,7 @@ export default function App() {
     const titles: Record<string, string> = {
       "/": "100,000 Flinns",
       "/map": "Time-travel map · 100,000 Flinns",
+      "/places": "Family places · 100,000 Flinns",
       "/landmarks": "Landmarks · 100,000 Flinns",
       "/famous": "Famous Flinns",
       "/fan": "Ancestor fan · 100,000 Flinns",
@@ -74,6 +77,7 @@ export default function App() {
 
   let page = <Home />;
   if (path === "/map") page = <MapPage />;
+  else if (path === "/places") page = <FamilyPlaces />;
   else if (path === "/landmarks") page = <Landmarks />;
   else if (path === "/famous") page = <Famous />;
   else if (path === "/fan") page = <Fan />;

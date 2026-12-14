@@ -1266,6 +1266,101 @@ def link_families(people, families):
     return spouses, children
 
 
+
+def impossible_parent_child(parent: Person, child: Person) -> str | None:
+    """Reason if the parent->child link is physically impossible, else None.
+
+    Both birth years known: the child must be born 10..110 years after the parent.
+    A birth year missing on either side: fall back to death years, only for obvious
+    gaps (more than 100 years, a child who died before the parent was 10, or a child
+    who died more than 200 years after the parent died). Links with missing dates,
+    and normal approximate medieval dates, are kept.
+    """
+    pb, pd, cb, cd = parent.by, parent.dy, child.by, child.dy
+    if pb is not None and cb is not None:
+        gap = cb - pb
+        if gap > 110:
+            return "child born >110 years after parent"
+        if gap < 10:
+            return "child born <10 years after parent"
+        return None
+    if pd is not None and cb is not None and cb - pd > 100:
+        return "child born >100 years after parent died"
+    if pb is not None and cd is not None and pb - cd > 100:
+        return "child died >100 years before parent was born"
+    if pd is not None and cd is not None and cd - pd > 200:
+        return "child died >200 years after parent died"
+    if pb is not None and cd is not None and cd - pb < 10:
+        return "child died before parent was 10"
+    return None
+
+
+SEVERED_EDGES: set[tuple[int, int]] = set()
+
+
+def sever_impossible_links(people, families):
+    """Detach physically impossible parent->child links before anything walks the tree."""
+    reasons = Counter()
+    bad_by_child = defaultdict(set)
+    for fam in families:
+        for cid in fam.ch:
+            for par in (fam.h, fam.w):
+                if par is None or par == cid or (par, cid) in SEVERED_EDGES:
+                    continue
+                why = impossible_parent_child(people[par], people[cid])
+                if why:
+                    SEVERED_EDGES.add((par, cid))
+                    bad_by_child[cid].add(par)
+                    reasons[why] += 1
+                    P, C = people[par], people[cid]
+                    log(f"  cut {P.display} ({year_label(P.by) or '?'}/{year_label(P.dy) or '?'}) -> "
+                        f"{C.display} ({year_label(C.by) or '?'}/{year_label(C.dy) or '?'}): {why}")
+    # Person pages list children from the family child lists: drop a child from a
+    # family only when that child is severed from every parent in it.
+    for fam in families:
+        pars = [x for x in (fam.h, fam.w) if x is not None]
+        if pars:
+            fam.ch = [c for c in fam.ch if not all((par, c) in SEVERED_EDGES for par in pars)]
+    # Detach a child-family only when the child is severed from all of its parents.
+    for cid, bad in bad_by_child.items():
+        c = people[cid]
+        keep = []
+        for fid in c.famc:
+            fam = families[fid]
+            pars = [x for x in (fam.h, fam.w) if x is not None]
+            if pars and all(par in bad for par in pars):
+                continue
+            keep.append(fid)
+        c.famc = keep
+        c.father = None
+        c.mother = None
+        c.parents_all = []
+        best = None
+        best_score = -1
+        for fid in c.famc:
+            fam = families[fid]
+            score = (1 if fam.h is not None else 0) + (1 if fam.w is not None else 0)
+            if score > best_score:
+                best_score = score
+                best = fam
+        if best is not None:
+            if best.h is not None and best.h != c.i and (best.h, c.i) not in SEVERED_EDGES:
+                c.father = best.h
+            if best.w is not None and best.w != c.i and best.w != c.father and (best.w, c.i) not in SEVERED_EDGES:
+                c.mother = best.w
+        seen = set()
+        for fid in c.famc:
+            fam = families[fid]
+            for par in (fam.h, fam.w):
+                if par is not None and par != c.i and par not in seen and (par, c.i) not in SEVERED_EDGES:
+                    seen.add(par)
+                    c.parents_all.append(par)
+    log(f"Severed {len(SEVERED_EDGES)} impossible parent-child edges")
+    for k, v in reasons.most_common():
+        log(f"  {k}: {v}")
+    return len(SEVERED_EDGES)
+
+
 def siblings_of(p, families):
     out = []
     seen = set()
@@ -1729,6 +1824,7 @@ def main():
     finish_names(people)
     helen_i = next(p.i for p in people if p.gid == "@I1@")
     spouses, _children = link_families(people, families)
+    sever_impossible_links(people, families)
     living = mark_living(people, families, spouses, helen_i)
     log(f"Living / private: {len(living)}")
     for p in people:

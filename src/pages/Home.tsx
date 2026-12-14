@@ -98,6 +98,13 @@ export default function Home() {
         )}
       </section>
 
+      <section className="card fp-home" style={{ marginTop: 12 }}>
+        <Kicker>Places that matter</Kicker>
+        <h2>Family places</h2>
+        <p className="note">Relatives recorded in West Bridgford and Josselin in Brittany, with exact and nearby matches.</p>
+        <A to="/places" className="btn secondary">Open Family places</A>
+      </section>
+
       {daily && (
         <section className="card" style={{ marginTop: 12 }}>
           <Kicker>Famous person of the day</Kicker>

@@ -316,3 +316,74 @@ th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
 }
+
+/* Longest line: reliability markers and the continuation beyond the GEDCOM */
+.rel-pill-row { margin: 4px 0 6px; }
+.rel-pill {
+  display: inline-block; border-radius: 999px; padding: 2px 10px;
+  font-family: var(--sans); font-size: 0.74rem; font-weight: 600; letter-spacing: 0.02em;
+  border: 1px solid transparent; line-height: 1.5;
+}
+.rel-early { background: #efe3c4; color: #6a4e1c; border-color: #d9c28e; }
+.rel-legend { background: #f1dcd3; color: #7c2f2a; border-color: #dcb3a6; }
+.rel-pedigree { background: #e3dcef; color: #4a3a6b; border-color: #c3b6dc; }
+.rel-myth { background: #e2e0dc; color: #4a4540; border-color: #bdb8b0; }
+.story.rel-card-early { border-left: 4px solid #c9a85e; }
+.story.rel-card-legend { border-left: 4px solid #b5665a; }
+
+.rel-banner {
+  margin-top: 18px; padding: 16px 18px; border-radius: 18px;
+  background: linear-gradient(180deg, #f8f0df, #f1e6d1);
+  border: 1px solid #d9c28e; box-shadow: var(--shadow);
+}
+.rel-banner h2 { font-size: 1.45rem; margin: 6px 0 8px; }
+.rel-banner p { margin: 0 0 10px; color: var(--ink-soft); }
+.rel-banner-rule { display: flex; align-items: center; gap: 10px; color: var(--gold); }
+.rel-banner-rule::before, .rel-banner-rule::after { content: ""; flex: 1; height: 1px; background: #c9a85e; }
+.rel-banner-rule span { font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 600; }
+.rel-key { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 0.82rem; color: var(--ink-soft); }
+
+.continuation { margin-top: 28px; padding-top: 8px; }
+.cont-head {
+  padding: 16px 18px; border-radius: 18px; margin-bottom: 12px;
+  background: var(--paper); border: 1px dashed #9b8bc0;
+}
+.cont-head h2 { font-size: 1.6rem; }
+.cont-head p { margin: 0; color: var(--ink-soft); }
+.cont-card { border-style: dashed; }
+.cont-pedigree { border-left: 4px dashed #8b79b3; }
+.cont-myth { border-left: 4px dashed #8d8780; }
+.gen-no.cont-no { background: transparent; border: 1px dashed #9b8bc0; color: var(--ink-soft); }
+.cont-gap {
+  margin-top: 12px; text-align: center; color: var(--ink-soft); font-size: 0.9rem;
+  padding: 8px 12px; border-radius: 12px; background: rgba(231, 220, 200, 0.6);
+}
+.cont-gap span { font-size: 1.2rem; margin-right: 6px; }
+
+/* Family places */
+.fp-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.fp-summary .card + .card { margin-top: 0; }
+.fp-tile { text-align: left; display: grid; gap: 4px; cursor: pointer; font: inherit; color: inherit; }
+.fp-tile strong { font-family: var(--serif); font-size: 1.2rem; font-weight: 560; }
+.fp-tile.on { border-color: var(--burgundy); box-shadow: 0 0 0 2px rgba(124,47,42,0.18); }
+.fp-num { font-family: var(--serif); font-size: 2.2rem; font-weight: 560; line-height: 1; margin: 2px 0 4px; }
+.fp-controls { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.fp-controls input, .fp-controls select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--paper); min-height: 40px; }
+.fp-controls input { flex: 1; min-width: 200px; }
+.fp-list { list-style: none; padding: 0; margin: 0; }
+.fp-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fp-ev { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.fp-ev em { font-style: normal; font-weight: 600; color: var(--ink); }
+.fp-exact { border-top: 5px solid var(--burgundy); }
+.fp-nearby { border-top: 5px solid var(--gold); }
+.fp-none { border-left: 5px solid var(--gold); }
+.fp-strings { margin-top: 10px; font-size: 0.88rem; }
+.fp-strings summary { cursor: pointer; color: var(--burgundy-deep); }
+.fp-strings ul { margin: 6px 0 0; padding-left: 18px; }
+.fp-spots { border-left: 5px solid var(--moss); background: #fbf6ec; }
+.fp-spot-list { list-style: none; padding: 0; margin: 8px 0; }
+.fp-spot-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fp-spot-list li:last-child { border-bottom: 0; }
+.fp-spot-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.fp-spot-foot { margin: 6px 0 0; }
+.fp-home .btn { margin-top: 8px; }
